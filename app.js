@@ -17,7 +17,7 @@
     screen:'home', room:null, code:null, token:null, name:localStorage.getItem('p7_name') || '',
     joinCode:new URLSearchParams(location.search).get('oda') || '', busy:false,
     preview:false, rulesOpen:false, suitPicker:false, selected:null,
-    connection:'', error:'', sound:localStorage.getItem('p7_sound') !== 'off', effect:null,effectUntil:0, moves:[], movesRound:null, movesOpen:false
+    connection:'', error:'', sound:localStorage.getItem('p7_sound') !== 'off', effect:null,effectUntil:0, moves:[], movesRound:null, movesOpen:false, panel:null, vibration:localStorage.getItem('p7_vibration')!=='off', animation:localStorage.getItem('p7_animation')!=='off'
   };
   let channel = null, pollTimer = null, refreshBusy = false, toastTimer = null, lastSnapshot = 0, effectTimer = null;
   const escapeHTML = (v) => String(v ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,6 +32,8 @@
     el.textContent=msg; el.className=`toast-region show ${error?'error':''}`;
     clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.className='toast-region',3900);
   };
+  const vibrate = pattern => { if(app.vibration && !document.hidden && navigator.vibrate) try {navigator.vibrate(pattern);}catch(_){} };
+  const motionEnabled = () => app.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const beep = () => {
     if (!app.sound) return;
     try {
@@ -161,14 +163,15 @@
       ${last.length && r.status==='finished'?`<div class="badge-latest">Bu el: ${last.map(x=>`${x.icon} ${escapeHTML(byName(x.who))} — ${escapeHTML(x.name)}`).join(' · ')}</div>`:''}</div>`;
   }
   function tableRanking(r){
-    return `<div class="table-ranking" aria-label="Canlı puan sıralaması"><div class="table-ranking-title"><span>🏆 SKOR TABLOSU</span><small>En az puan kazanır</small></div><div class="table-ranking-grid">${standings(r).map((p,i)=>
+    return `<div class="table-ranking" aria-label="Canlı puan sıralaması"><div class="table-ranking-title"><span>🏆 SKOR TABLOSU</span><small>En az puan kazanır</small></div><div class="table-ranking-grid" style="--players:${r.players.length}">${standings(r).map((p,i)=>
       `<div class="table-ranking-person ${i===0?'leading':''} ${p.id===r.my_id?'ranking-me':''}"><b>${i===0?'👑 ':''}${i+1}.</b><span>${escapeHTML(p.name)}${p.id===r.my_id?' <small>(Sen)</small>':''}</span><strong>${score(r,p.id)} <small>puan</small></strong></div>`).join('')}</div></div>`;
   }
   function tableEffect(){
-    if(!app.effect || Date.now()>app.effectUntil) return '';
+    if(!app.animation || !app.effect || Date.now()>app.effectUntil) return '';
     return `<div class="table-effect ${escapeHTML(app.effect.style)}" role="status" aria-live="polite"><strong>${escapeHTML(app.effect.title)}</strong><span>${escapeHTML(app.effect.detail||'')}</span></div>`;
   }
   function triggerEffect(style,title,detail=''){
+    if(!app.animation) return;
     app.effect={style,title,detail};app.effectUntil=Date.now()+2000;
     clearTimeout(effectTimer);
     effectTimer=setTimeout(()=>{app.effect=null;if(app.screen==='room'&&app.room?.status==='playing')render();},2100);
@@ -202,7 +205,8 @@
     const visible=Math.min(count,6);
     return `<span class="back-fan" aria-label="${count} kapalı kart">${Array.from({length:visible},(_,i)=>`<span class="card-back" style="--i:${i};--n:${visible}"><span>♠</span></span>`).join('')}</span>`;
   }
-  function playerAvatar(name, extra='') {
+  function playerAvatar(name, extra='', bot=false) {
+    if(bot) return `<span class="avatar robot-avatar ${extra}" aria-label="Bot"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 10V5" stroke="#c7d4dc" stroke-width="2"/><circle cx="20" cy="4" r="2" fill="#e7c77c"/><rect x="5" y="11" width="30" height="24" rx="10" fill="#e4e9e8"/><rect x="9" y="15" width="22" height="14" rx="6" fill="#14232e"/><circle cx="15" cy="22" r="3" fill="#55d8ff"/><circle cx="25" cy="22" r="3" fill="#55d8ff"/><path d="M16 32h8" stroke="#778e97" stroke-width="2"/></svg></span>`;
     const palette=['#ad8151','#406f66','#566a9f','#a45d73','#80629c','#9a814e'];
     const code=Array.from(name||'X').reduce((a,c)=>a+c.charCodeAt(0),0);
     return `<span class="avatar ${extra}" style="--avatar-color:${palette[code%palette.length]}">${escapeHTML((name||'?').slice(0,1).toUpperCase())}</span>`;
@@ -288,8 +292,8 @@
     return `<div class="live-moves"><button type="button" class="moves-toggle" data-action="toggle-moves" aria-expanded="${app.movesOpen}"><span>↶ <b>Son hamle</b></span><span class="move-latest">${escapeHTML(rows[0])}</span><span aria-hidden="true">${app.movesOpen?'−':'+'}</span></button>${app.movesOpen?`<div class="moves-list"><small>Bu cihazın gördüğü son hamleler</small>${rows.map(x=>`<p>${escapeHTML(x)}</p>`).join('')}</div>`:''}</div>`;
   }
   function playerSeat(p,position){
-    return `<div class="player-seat seat-${position} ${app.room.turn===p.id&&app.room.status==='playing'?'seat-turn':''}">
-      <div class="seat-info">${playerAvatar(p.name)}<span class="seat-text"><strong>${escapeHTML(p.name)}</strong><small>${p.count} kart ${app.room.host_id===p.id?'· ♛':''} ${p.count===1?'<em class="last-card-alert">SON KART!</em>':''}</small>${app.room.turn===p.id&&app.room.status==='playing'?'<span class="seat-thinking">● Sıra onda</span>':''}</span></div>
+    return `<div class="player-seat seat-${position} ${p.count===1?'seat-last':''} ${app.room.turn===p.id&&app.room.status==='playing'?'seat-turn':''}">
+      <div class="seat-info">${playerAvatar(p.name,'',p.bot)}<span class="seat-text"><strong>${escapeHTML(p.name)}</strong><small>${p.count} kart ${app.room.host_id===p.id?'· ♛':''} ${p.count===1?'<em class="last-card-alert">SON KART!</em>':''}</small>${app.room.turn===p.id&&app.room.status==='playing'?'<span class="seat-thinking">● Sıra onda</span>':''}</span></div>
       ${cardBacks(p.count)}
     </div>`;
   }
@@ -307,64 +311,111 @@
        ownTurn?((r.opening_club||r.my_first_turn)?'İlk tur: yalnızca normal sinek ♣':r.ace_chain?'As serisi: aynı tür veya başka As':penalty?`7 cezası: +${r.penalty} kart — 7 at veya çek.`:'Uygun kartı seç ve oyna'):
        `Sıra ${escapeHTML(byName(r.turn))} oyuncusunda`;
     const drawTitle=(r.opening_club||r.my_first_turn)?'Sinek Bulana Kadar Çek':penalty?`${r.penalty} Kart Çek`:'Kart Çek';
-    const roomCard=`<div class="panel-card room-panel"><div class="panel-heading"><h3>Oda: <span>${r.code}</span></h3><button data-action="copy-code" title="Oda kodunu kopyala">⧉</button><span class="count-pill">● ${r.players.length}/4</span></div>
-      <div class="compact-players">${r.players.map(p=>`<div class="compact-person"><span class="person-status ${r.turn===p.id&&r.status==='playing'?'active':''}"></span><span>${escapeHTML(p.name)} ${p.id===r.my_id?'(Sen)':''}</span><b>${p.count} <small>kart</small>${p.count===1?'<small class="last-card-alert"> !</small>':''}</b></div>`).join('')}</div>
-      <button class="tiny-action" data-action="share-room">Davet bağlantısını paylaş ↗</button></div>`;
-    const scorePanel=`<div class="panel-card scoreboard"><div class="score-heading"><div><span>🏆 MAÇ PUANLARI</span><h3>${roundNo(r)} / ${roundTotal(r)}. El</h3></div><span class="score-low">↓ Az puan kazanır</span></div>
-      <div class="score-progress"><span style="width:${Math.min(100,Math.round(((r.status==='finished'?roundNo(r):roundNo(r)-1)/roundTotal(r))*100))}%"></span></div>
-      <div class="score-rows">${scoreRows(r)}</div>${historyHTML(r)}
-      <small class="score-help">Normal ×1 · Vale/10/geçerli As ×2 · 7 ile bitiş: kart çektirme ve ×4. Kız 12, Papaz 13 puan.</small></div>`;
-    const rulesShort=`<div class="panel-card rules-panel"><h3>♧ Özel Kartlar</h3><div class="rule-line"><b class="rule-icon red">7</b><span>Sonrakine +3 kart; 7'ler birikir.</span></div>
-      <div class="rule-line"><b class="rule-icon blue">J</b><span>İstediğin türü seçersin.</span></div>
-      <div class="rule-line"><b class="rule-icon purple">A</b><span>Aynı oyuncu aynı türü veya başka As'ı atar.</span></div>
-      <div class="rule-line"><b class="rule-icon amber">10</b><span>Oyun yönünü değiştirir.</span></div></div>`;
-
-    return `${header()}<main class="game-main ${app.preview?'is-preview':''}">
-      ${app.preview?'<div class="preview-notice">👀 TASARIM ÖNİZLEMESİ — Bu masa çevrimiçi değil. Gerçek oyun için Supabase kurulumu gerekiyor.</div>':''}
+    const waitingText=r.status==='finished'?'El tamamlandı':ownTurn?'SIRA SENDE':`${escapeHTML(byName(r.turn))} oynuyor`;
+    const hint=ownTurn?(selectedCard?`Seçilen: ${escapeHTML(cardName(selectedCard))}`:r.opening_club||r.my_first_turn?'İlk tur: yalnızca normal sinek oynanabilir.':penalty?`7 at veya ${r.penalty} kart çek.`:r.ace_chain?'As serisi: aynı tür veya başka As.':eligible?`${suit(r.active_suit).name}, ${escapeHTML(rankName(top?.r||''))} veya Vale oynanabilir.`:'Uygun kart yok, kart çek.'):'Sıranı bekle.';
+    return `<header class="mobile-game-header"><div class="compact-brand"><span>♠</span><div>PİS 7’Lİ<small>${app.preview?'ÖNİZLEME':'ONLINE'}</small></div></div><button class="room-chip" data-action="copy-code" title="Oda kodunu kopyala">ODA ${escapeHTML(r.code)} ⧉</button><span class="round-chip">${roundNo(r)} / ${roundTotal(r)} EL</span><button class="game-icon" data-action="settings" aria-label="Ayarlar" title="Ayarlar">⚙</button></header><main class="game-main premium330 ${app.preview?'is-preview':''} ${motionEnabled()?'':'motion-off'}">
       <section class="game-column">
-        <div class="game-meta"><div><h1>Oyun Masası</h1><span class="game-room-label">Oda ${escapeHTML(r.code)} <button data-action="copy-code" aria-label="Oda kodunu kopyala">⧉</button></span></div>
-          <div class="game-meta-right"><span class="round-pill">EL ${roundNo(r)} / ${roundTotal(r)}</span>${roundNo(r)===roundTotal(r)?'<span class="final-round-pill">FİNAL</span>':''}</div></div>
         ${tableRanking(r)}
-        <div class="live-status ${ownTurn?'is-your-turn':''}" role="status"><div class="live-turn"><span class="spark-dot"></span><div><strong>${r.status==='finished'?'El tamamlandı':ownTurn?'Sıra sende':escapeHTML(byName(r.turn))+' oynuyor'}</strong><small>${turnText}</small></div></div><div class="live-status-chips"><span title="Oyun yönü">${r.direction===1?'↻ Saat yönü':'↺ Ters yön'}</span><span title="Aktif kart türü" class="active-type ${suit(r.active_suit).color}">${suit(r.active_suit).symbol} ${suit(r.active_suit).name}</span>${penalty?`<span class="live-penalty">+${r.penalty} ceza</span>`:''}</div></div>
-        <div class="table-shell"><div class="felt-table"><div class="felt-emblem">♠ ♣</div>
+        <div class="table-shell ${app.effect?.style==='penalty'&&motionEnabled()?'penalty-shake':''}"><div class="felt-table"><div class="felt-emblem">♠ ♣</div>
           ${seats}
+          <div class="table-direction">${r.direction===1?'↻ Saat yönü':'↺ Ters yön'}</div>
           ${tableEffect()}
           <div class="middle-area">
-            <div class="pile-group"><button ${ownTurn&&!app.preview&&canDraw()?'data-action="draw"':''} class="deck-stack ${ownTurn&&canDraw()?'pile-ready':''}" type="button" title="Kart çek" ${ownTurn&&!app.preview&&canDraw()?'':'disabled'}><span class="back-pattern">♠</span></button><span class="pile-label">ÇEKME DESTESİ <b>${r.deck_count}</b></span></div>
+            <div class="pile-group"><button ${ownTurn&&!app.preview&&canDraw()&&!app.busy?'data-action="draw"':''} class="deck-stack ${ownTurn&&canDraw()?'pile-ready':''}" type="button" title="Kart çek" ${ownTurn&&!app.preview&&canDraw()&&!app.busy?'':'disabled'}><span class="back-pattern">♠</span></button><span class="pile-label">DESTE · <b>${r.deck_count}</b></span></div>
             <div class="played-group main-played-card"><span class="current-card-title">AKTİF KART</span>${top?cardHTML(top):''}<span class="pile-label">${top?escapeHTML(cardName(top)):'YERDEKİ KART'}</span>${dynamicSuit?`<div class="chosen-suit ${suit(r.active_suit).color}">SEÇİLEN: ${suit(r.active_suit).symbol} ${suit(r.active_suit).name}</div>`:''}</div>
           </div>
-          <div class="my-seat-info ${ownTurn?'my-seat-active':''}">${playerAvatar(mine.name)}<span><strong>${escapeHTML(mine.name)} <span>(Sen)</span></strong><small>${r.hand.length} kart</small></span>${ownTurn?'<i>● SIRA SENDE</i>':''}</div>
+          ${penalty?`<div class="penalty-chip">+${Number(r.penalty)} KART CEZASI</div>`:''}
+          <div class="my-seat-info ${ownTurn?'my-seat-active':''}">${playerAvatar(mine.name)}<span><strong>${escapeHTML(mine.name)} ${mine.name==='Sen'?'':'<span>(Sen)</span>'}</strong><small>${r.hand.length} kart</small></span><i>${ownTurn?'● SIRA SENDE':''}</i></div>
         </div></div>
-        <div class="hand-zone"><div class="hand-heading"><span>ELİNDEKİ KARTLAR <b>${r.hand.length}</b></span><small>${ownTurn?`${options.filter(c=>c.legal).length} oynanabilir kart`:'Sıranı bekle'}</small></div>
+        <div class="compact-turn ${ownTurn?'is-your-turn':''}" role="status"><strong>${waitingText}</strong><span>${hint}</span></div>
+        <div class="hand-zone"><div class="hand-heading"><span>ELİNDEKİ KARTLAR <b>${r.hand.length}</b></span><small>${ownTurn?`Oynanabilir: ${options.filter(c=>c.legal).length}`:'Sıranı bekle'}</small></div>
           <div class="my-hand ${options.length<=7?'fit-hand':''}" style="--hand-width:calc(${100/Math.max(1,options.length)}% - 4px)" role="group" aria-label="Elindeki kartlar">${options.map(c=>cardHTML(c,{selectable:!app.preview,selected:app.selected===c.id,legal:ownTurn&&c.legal,disabled:!ownTurn||!c.legal})).join('')||'<div class="empty-hand">Elinde kart kalmadı.</div>'}</div>
-          <div class="action-bar">
+          <div class="action-bar ${r.drawn&&ownTurn?'has-pass':''}">
             <button class="draw-btn" type="button" data-action="draw" ${!ownTurn||!canDraw()||app.busy||app.preview?'disabled':''}>▣ <span>${drawTitle}</span></button>
-            <div class="action-hint">${ownTurn?(selectedCard?`Seçilen: <b>${escapeHTML(cardName(selectedCard))}</b>`:r.opening_club?'♣ İlk hamlede özel olmayan sinek zorunlu':r.my_first_turn?'İlk sıranda yalnızca normal sinek atılabilir':r.ace_chain?'As serisini tamamla':penalty?'7 cezası birikiyor':eligible?'Uygun kartı seç':'Atılacak kart yok, çek'):'Sıranı bekle'}</div>
-            ${r.drawn&&ownTurn?`<button class="pass-btn" data-action="pass" ${app.busy||app.preview?'disabled':''}>Pas Geç</button>`:''}
             <button class="play-btn" data-action="play" ${!ownTurn||!selectedCard||!canPlay(selectedCard)||app.busy||app.preview?'disabled':''}>▶ <span>Kartı Oyna</span></button>
+            ${r.drawn&&ownTurn?`<button class="pass-btn" data-action="pass" ${app.busy||app.preview?'disabled':''}>Pas Geç</button>`:''}
           </div>
         </div>
-        ${movesPanel(r)}
+        <nav class="game-bottom" aria-label="Oyun menüsü"><button data-action="show-moves">↶ <span>Hamleler</span></button><button data-action="rules">ⓘ <span>Kurallar</span></button><button data-action="show-stats">▥ <span>İstatistik</span></button><button data-action="${app.preview?'close-preview':'leave'}">⇥ <span>${app.preview?'Çık':'Ayrıl'}</span></button></nav>
       </section>
-      <aside class="side-column">${scorePanel}${badgePanel(r)}${roomCard}${rulesShort}<div class="panel-card activity-panel"><h3>◎ Son Hamle</h3><p>${escapeHTML(r.last_action || 'Oyun başlamak üzere.')}</p><span class="activity-foot">Diğer oyuncuların kartları gizlidir.</span></div></aside>
-      ${r.status==='finished'?`<div class="winner-overlay"><div class="winner-panel score-finish"><div class="winner-cup">🏆</div>
+      ${r.status==='finished'?`<div class="winner-overlay"><div class="winner-panel score-finish ${r.winner_id===r.my_id?'victory330':''}"><div class="winner-cup">🏆</div>${r.winner_id===r.my_id&&motionEnabled()?`<div class="p7-confetti" aria-hidden="true">${Array.from({length:16},(_,i)=>`<i style="--x:${(i*47)%100}%;--d:${(i%5)*.07}s;--c:${['#efc66d','#67db9d','#e88d75','#f7ead0'][i%4]}"></i>`).join('')}</div>`:''}
         ${r.finish_rank==='7'?`<div class="seven-finish-alert"><strong>×4 CEZA!</strong><span>Rakiplere toplam ${Number(r.seven_finish_drawn)||0} kart çektirildi. Yedili zinciri hesaba katıldı.</span></div>`:''}
         <span class="finish-kicker">${r.match_complete?`${roundTotal(r)} ELLİK MAÇ TAMAMLANDI`:`${roundNo(r)}. EL TAMAMLANDI`}</span>
         <h2>${r.match_complete?(()=>{const sorted=standings(r),leaders=sorted.filter(p=>score(r,p.id)===score(r,sorted[0].id));return leaders.length>1?`BERABERE: ${leaders.map(p=>escapeHTML(p.name)).join(' & ')}`:`${escapeHTML(sorted[0].name)} MAÇI KAZANDI!`;})():r.winner_id===r.my_id?'BU ELİ KAZANDIN!':`${escapeHTML(byName(r.winner_id))} ELİ KAZANDI!`}</h2>
         <p>${r.match_complete?'Maç bitti! Toplamda en az ceza puanı alan kazanır.':'El sonu puanları hesaplandı. Oda sahibi sıradaki eli başlatabilir.'}</p>
         <div class="finish-table"><div class="finish-table-title"><span>OYUNCU</span><span>EL / TOPLAM PUAN</span></div>${scoreRows(r,true)}</div>
         ${penaltyDetails(r)}
+        ${r.match_complete?matchTitles(r):''}
         ${(()=>{const badges=achievements(r).filter(b=>b.round===roundNo(r));return badges.length?`<div class="finish-badges"><strong>🏅 BU ELİN ROZETLERİ</strong>${badges.map(b=>`<div><span>${b.icon}</span><span><b>${escapeHTML(b.name)}</b><small>${escapeHTML(byName(b.who))}</small></span></div>`).join('')}</div>`:'';})()}
         ${isHost()&&!app.preview?`<button class="primary-btn" data-action="start">${r.match_complete?'Yeni Maç Başlat ↻':`${roundNo(r)+1}. Ele Geç →`}</button>`:
         `<div class="waiting-hint">${app.preview?'':'Oda sahibinin devam etmesi bekleniyor.'}</div>`}
         <button class="secondary-btn" data-action="${app.preview?'close-preview':'leave'}">${app.preview?'Önizlemeden Çık':'Odadan Ayrıl'}</button></div></div>`:''}
     </main>`;
   }
+  function matchTitles(r){
+    const players=r.players||[], history=r.history||[];
+    if(!players.length||!history.length) return '';
+    const rows=[];
+    function award(icon,label,values){
+      const available=players.filter(p=>Number.isFinite(values[p.id]));
+      if(!available.length) return;
+      const max=Math.max(...available.map(p=>values[p.id]));
+      if(max<=0 && label!=='Masanın Kralı') return;
+      const winners=available.filter(p=>values[p.id]===max);
+      rows.push(`<div><span>${icon}</span><span><b>${label}</b><small>${winners.map(p=>escapeHTML(p.name)).join(' · ')}</small></span></div>`);
+    }
+    const wins={}, worst={}, rank={};
+    const highest=Math.max(...players.map(p=>score(r,p.id)));
+    players.forEach(p=>{wins[p.id]=history.filter(h=>h.winner_id===p.id).length;worst[p.id]=Math.max(0,...history.map(h=>Number(h.points?.[p.id])||0));rank[p.id]=highest-score(r,p.id)+1;});
+    award('👑','Masanın Kralı',rank);award('🏆','El Ustası',wins);award('💣','Ceza Rekortmeni',worst);
+    if(r.match_stats?.complete){
+      const drawn={},sevens={},slow={};players.forEach(p=>{const a=r.match_stats.players?.[p.id]||{};drawn[p.id]=Number(a.drawn)||0;sevens[p.id]=Number(a.sevens)||0;if(a.turns>0)slow[p.id]=Math.round(Number(a.ms)/Number(a.turns));});
+      award('🧲','Kart Mıknatısı',drawn);award('😈','Yedili Belası',sevens);award('🐌','Ağır Çekim',slow);
+    }
+    return `<div class="finish-badges match-titles"><strong>🏅 MAÇ SONU UNVANLARI</strong>${rows.join('')}</div>`;
+  }
+  function extraPanel(){
+    const r=app.room; if(!r||!app.panel)return '';
+    let title='',content='';
+    if(app.panel==='settings'){
+      title='Masa ayarları';content=`<div class="settings-list">${[['sound','Ses',app.sound],['vibration','Titreşim (desteklenen cihazlarda)',app.vibration],['animation','Animasyonlar',app.animation]].map(([key,label,on])=>`<button data-action="${key}" role="switch" aria-checked="${on}"><span>${label}</span><b>${on?'Açık':'Kapalı'}</b></button>`).join('')}</div><p>iPhone Safari titreşimi desteklemeyebilir.</p><button class="secondary-btn" data-action="share-room">Davet bağlantısını paylaş</button>`;
+    }else if(app.panel==='moves'){
+      title='Hamle geçmişi';const rows=Array.isArray(r.move_log)?[...r.move_log].reverse().map(m=>m.text):app.moves.map(m=>m.text);
+      content=`<p>${Array.isArray(r.move_log)?'Sunucudaki son hamleler':'Bu cihazın gördüğü son hamleler'}</p><div class="moves-list">${(rows.length?rows:[r.last_action||'Henüz hamle yok.']).map(x=>`<p>${escapeHTML(x)}</p>`).join('')}</div>`;
+    }else{
+      title='Maç istatistikleri';content=`<div class="score-rows">${scoreRows(r)}</div>${historyHTML(r)}${badgePanel(r)}${r.match_complete?matchTitles(r):''}`;
+      if(r.match_stats?.complete) content+=`<div class="stat-list">${r.players.map(p=>{const a=r.match_stats.players?.[p.id]||{};return `<div><b>${escapeHTML(p.name)}</b><small>${Number(a.drawn)||0} çekilen · ${Number(a.sevens)||0} atılan 7 · ${a.turns?Math.round(a.ms/a.turns/1000)+' sn ort. sıra':'—'}</small></div>`;}).join('')}</div>`;
+      else content+='<p>Ayrıntılı istatistikler yeni maçta, sunucu güncellemesi etkinse kaydedilir.</p>';
+    }
+    return `<div class="modal-backdrop" data-action="close-extra"><div class="modal-card extra-modal" role="dialog" aria-modal="true" aria-label="${title}"><div class="modal-title"><h2>${title}</h2><button data-action="close-extra" aria-label="Kapat">✕</button></div>${content}</div></div>`;
+  }
+  // Animasyonlar sadece doğrulanmış sunucu değişimlerinden türetilir; oyun durumuna dokunmaz.
+  function animateCard(from,to,card,delay=0){
+    if(!motionEnabled()||!from||!to||document.hidden)return;
+    const node=document.createElement('div');node.className='flying-card';
+    node.innerHTML=card?`<b>${escapeHTML(card.r)}</b><span>${suit(card.s).symbol}</span>`:'<span>♠</span>';
+    node.classList.toggle('face',!!card);node.classList.toggle('red',card&&suit(card.s).color==='red');
+    Object.assign(node.style,{left:from.left+from.width/2-20+'px',top:from.top+from.height/2-29+'px'});document.body.append(node);
+    const a=node.animate([{transform:'translate(0,0) rotate(-9deg)',opacity:1},{transform:`translate(${to.left+to.width/2-from.left-from.width/2}px,${to.top+to.height/2-from.top-from.height/2}px) rotate(6deg)`,opacity:1,offset:.85},{transform:`translate(${to.left+to.width/2-from.left-from.width/2}px,${to.top+to.height/2-from.top-from.height/2}px)`,opacity:0}],{duration:330,delay,fill:'both',easing:'ease-out'});
+    a.onfinish=()=>node.remove();a.oncancel=()=>node.remove();
+  }
+  function animateChange(previous,data,old){
+    if(!previous||previous.code!==data.code||previous.status!=='playing'||data.status!=='playing'||roundNo(previous)!==roundNo(data)||!motionEnabled())return;
+    const rect=sel=>root.querySelector(sel)?.getBoundingClientRect();
+    const oldHand=previous.hand||[],newHand=data.hand||[];
+    const added=newHand.filter(c=>!oldHand.some(o=>o.id===c.id));
+    if(added.length){for(let i=0;i<Math.min(added.length,5);i++)animateCard(old.deck,rect('.my-hand'),null,i*70);}
+    for(const {player,position} of relativeSeats(data)){const before=previous.players.find(p=>p.id===player.id);const count=before?Number(player.count)-Number(before.count):0;if(count>0){for(let i=0;i<Math.min(count,3);i++)animateCard(old.deck,rect('.seat-'+position),null,i*70);}}
+    if(previous.top_card?.id!==data.top_card?.id){
+      const source=previous.turn===previous.my_id?old.hand:old.active;
+      animateCard(source,rect('.main-played-card .card-face'),data.top_card);
+    }
+  }
   function rulesModal(){
     return `<div class="modal-backdrop" data-action="close-modal"><div class="modal-card" role="dialog" aria-modal="true" aria-label="Oyun kuralları"><div class="modal-title"><h2>🃏 Oyun Kuralları</h2><button data-action="close-modal" aria-label="Kapat">✕</button></div>
       <p>2–4 oyuncu; 52 kartlık deste. Her el herkes 7 kartla başlar. Oda sahibi 1–50 el seçebilir.</p>
       <ul><li><b>Her oyuncunun ilk sırası:</b> Her elin ilk turunda herkes yalnızca özel olmayan sinek ♣ atabilir (sinek 7, 10, As, Vale yasak). Uygun sinek yoksa bulana kadar çeker. Sonraki sıralarda aynı tür veya aynı değer atılır.</li>
-        <li><b>7:</b> Sonraki oyuncuya +3 kart. Üst üste 7 atılırsa ceza +6, +9, +12 olarak birikir. Ceza çekilince sıra geçer.</li>
+        <li><b>7:</b> Sonraki oyuncuya +3 kart. Üst üste 7 atılırsa ceza +6, +9, +12 olarak birikir. Ceza çekilince sıra sende kalır; uygun kart oynayabilir veya pas geçebilirsin.</li>
         <li><b>Vale (J):</b> Oyuncu sinek ♣, karo ♦, kupa ♥ veya maça ♠ seçer.</li>
         <li><b>As (A):</b> As'ı atan kişi yeniden oynar. Son As'ın türünden bir kart veya başka herhangi bir As atabilir. Kart yoksa 1 çeker; uygunsa oynar, değilse sıra geçer.</li>
         <li><b>10:</b> Oyun yönünü tersine çevirir.</li>
@@ -383,8 +434,12 @@
   function render(){
     let body = app.screen==='home' ? home() : app.screen==='room'&&app.room ?
       (app.room.status==='lobby' ? waiting() : game()) : `${header()}<div class="load-screen"><span class="small-spinner"></span> Odaya bağlanılıyor...</div>`;
+    document.body.classList.toggle('game330',app.screen==='room'&&!!app.room&&app.room.status!=='lobby');
+    document.body.classList.toggle('no-motion330',!motionEnabled());
+    if(app.panel) body+=extraPanel();
     if(app.rulesOpen) body+=rulesModal();
     if(app.suitPicker) body+=suitModal();
+    const panelScroll=root.querySelector('.extra-modal')?.scrollTop;
     const oldWinner=root.querySelector('.winner-panel');
     const winnerScroll=oldWinner?.scrollTop;
     const oldHand=root.querySelector('.my-hand');
@@ -394,6 +449,7 @@
       body += `<aside class="p7-start-error" role="alert"><strong>⚠️ Maç başlatılamadı</strong><p>${escapeHTML(app.error)}</p><button type="button" data-action="retry-start">Tekrar dene</button><button type="button" data-action="dismiss-error">Kapat</button></aside>`;
     }
     root.innerHTML=body;
+    if(panelScroll!=null&&root.querySelector('.extra-modal'))root.querySelector('.extra-modal').scrollTop=panelScroll;
     const newWinner=root.querySelector('.winner-panel');
     if(newWinner && winnerScroll!=null) newWinner.scrollTop=winnerScroll;
     const newHand=root.querySelector('.my-hand');
@@ -413,22 +469,29 @@
     const updated=Date.parse(data.updated_at||'') || 0;
     if (app.room && data.code===app.room.code && updated < lastSnapshot) return;
     const previous=app.room;
+    // Aynı durumun tekrar gelmesi animasyonları yeniden başlatmaz.
+    if(previous && previous.code===data.code && updated && updated===lastSnapshot && JSON.stringify(previous)===JSON.stringify(data)){scheduleBot();return;}
+    const rect=sel=>root.querySelector(sel)?.getBoundingClientRect();
+    const old={deck:rect('.deck-stack'),hand:rect('.my-hand'),active:rect('.seat-turn')};
     const wasMyTurn=myTurn(), oldStatus=previous?.status;
     app.room=data; app.screen='room'; lastSnapshot=updated;recordMove(data);
-    if(previous?.code===data.code && previous.status==='playing' && data.status==='playing'){
-      if(Number(data.penalty)>Number(previous.penalty) && Number(data.penalty)>0)
-        triggerEffect('penalty',`+${Number(data.penalty)} CEZA!`,'7 zinciri büyüyor');
-      else if(data.direction!==previous.direction)
-        triggerEffect('reverse',data.direction===1?'↻ SAAT YÖNÜ':'↺ TERS YÖN','10 atıldı! Yön değişti.');
-      if(!previous.seven_master_id && data.seven_master_id)
-        triggerEffect('badge','⚡ CEZA USTASI!',`${byName(data.seven_master_id)} +12 zincirini oluşturdu!`);
+    if(previous?.code===data.code && previous.status==='playing' && data.status==='playing' && roundNo(previous)===roundNo(data)){
+      const added=Math.max(0,(data.hand||[]).length-(previous.hand||[]).length);
+      if(previous.turn===data.my_id && Number(previous.penalty)>0 && !Number(data.penalty) && added>0 && /ceza olarak/i.test(data.last_action||'')){
+        triggerEffect('penalty',`+${added} KART!`,'7 cezası çektin');vibrate(added>=9?[80,40,100,50,120]:added>=6?[70,40,100]:70);
+      }else if(data.direction!==previous.direction){
+        triggerEffect('reverse',data.direction===1?'↻ SAAT YÖNÜ':'↺ TERS YÖN','10 atıldı!');
+      }else if(data.top_card?.id!==previous.top_card?.id && data.top_card?.r==='A'){
+        triggerEffect('ace','AS SERİSİ','Aynı tür veya başka As');
+      }else if(data.top_card?.id!==previous.top_card?.id && data.top_card?.r==='J'){
+        triggerEffect('suit',`${suit(data.active_suit).symbol} ${suit(data.active_suit).name.toUpperCase()}`,'Vale ile tür değişti');
+      }
     }
-    if(data.status==='playing' && roundNo(data)===roundTotal(data) &&
-       (!previous || previous.status!=='playing' || roundNo(previous)!==roundNo(data)))
-      triggerEffect('final','🔥 FİNAL ELİ!','Maçın son eli başladı!');
-    if (!data.hand.some(c=>c.id===app.selected)) app.selected=null;
-    if (!wasMyTurn && myTurn() && oldStatus==='playing') beep();
-    render();scheduleBot();
+    if(data.status==='playing' && roundNo(data)===roundTotal(data) && (!previous || previous.status!=='playing' || roundNo(previous)!==roundNo(data)))triggerEffect('final','FİNAL ELİ!','Maçın son eli başladı!');
+    if (!(data.hand||[]).some(c=>c.id===app.selected)) app.selected=null;
+    if (!wasMyTurn && myTurn() && oldStatus==='playing'){beep();vibrate(35);}
+    if(data.status==='finished'&&oldStatus==='playing'){app.panel=null;app.rulesOpen=false;app.suitPicker=false;if(data.winner_id===data.my_id)vibrate([50,40,80]);}
+    render();animateChange(previous,data,old);scheduleBot();
   }
   async function refresh(){
     if(refreshBusy||app.busy||!app.code||!app.token||app.preview)return;
@@ -463,7 +526,7 @@
   function resetRoom(){
     app.screen='home';app.code=null;app.token=null;app.room=null;app.preview=false;
     app.selected=null;app.suitPicker=false;app.rulesOpen=false;app.busy=false;lastSnapshot=0;
-    app.effect=null;app.moves=[];app.movesRound=null;app.movesOpen=false;clearTimeout(effectTimer);
+    app.effect=null;app.panel=null;app.moves=[];app.movesRound=null;app.movesOpen=false;clearTimeout(effectTimer);
     history.replaceState({},'',location.pathname);
     render();
   }
@@ -540,8 +603,8 @@
   function preview(){
     cleanupConnection();app.preview=true;app.screen='room';app.selected=null;app.moves=[];app.movesRound=null;app.movesOpen=false;
     app.room={code:'482931',status:'playing',my_id:'me',host_id:'mert',players:[
-      {id:'mert',name:'Mert',count:7},{id:'elif',name:'Elif',count:7},
-      {id:'emre',name:'Emre',count:7},{id:'me',name:app.name||'Sen',count:7}],
+      {id:'mert',name:'Bot 2',bot:true,count:6},{id:'elif',name:'Bot 3',bot:true,count:5},
+      {id:'emre',name:'Bot 4',bot:true,count:1},{id:'me',name:app.name||'Sen',count:7}],
       hand:[{id:'S_A',r:'A',s:'S'},{id:'H_A',r:'A',s:'H'},{id:'H_7',r:'7',s:'H'},
         {id:'C_10',r:'10',s:'C'},{id:'C_J',r:'J',s:'C'}, {id:'D_8',r:'8',s:'D'}, {id:'S_K',r:'K',s:'S'}],
       top_card:{id:'C_A',r:'A',s:'C'},active_suit:'C',turn:'me',direction:1,
@@ -595,6 +658,12 @@
     const action=el.dataset.action;
     if(action==='close-modal' && e.target!==el && el.classList.contains('modal-backdrop'))return;
     e.preventDefault();
+    if(action==='close-extra'&&e.target!==el&&el.classList.contains('modal-backdrop'))return;
+    if(action==='settings'){app.panel='settings';render();}
+    if(action==='show-moves'){app.panel='moves';render();}
+    if(action==='show-stats'){app.panel='stats';render();}
+    if(action==='close-extra'){app.panel=null;render();}
+    if(action==='vibration'||action==='animation'){app[action]=!app[action];localStorage.setItem('p7_'+action,app[action]?'on':'off');if(action==='animation'&&!app.animation){app.effect=null;document.querySelectorAll('.flying-card').forEach(n=>n.remove());}render();}
     if(action==='toggle-moves'){app.movesOpen=!app.movesOpen;render();}
     if(action==='rules'){app.rulesOpen=true;render();}
     if(action==='close-modal'){app.rulesOpen=false;render();}
