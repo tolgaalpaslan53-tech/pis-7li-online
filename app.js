@@ -17,7 +17,7 @@
     screen:'home', room:null, code:null, token:null, name:localStorage.getItem('p7_name') || '',
     joinCode:new URLSearchParams(location.search).get('oda') || '', busy:false,
     preview:false, rulesOpen:false, suitPicker:false, selected:null,
-    connection:'', error:'', sound:localStorage.getItem('p7_sound') !== 'off', effect:null,effectUntil:0
+    connection:'', error:'', sound:localStorage.getItem('p7_sound') !== 'off', effect:null,effectUntil:0, moves:[], movesRound:null, movesOpen:false
   };
   let channel = null, pollTimer = null, refreshBusy = false, toastTimer = null, lastSnapshot = 0, effectTimer = null;
   const escapeHTML = (v) => String(v ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -110,7 +110,7 @@
     const won=r.winner_id===r.my_id;
     const displayCards=cards.map((c,i)=>({c,points:values[i]})).sort((a,b)=>a.c.s.localeCompare(b.c.s)||RANK_ORDER.indexOf(a.c.r)-RANK_ORDER.indexOf(b.c.r));
     return `<section class="penalty-detail" aria-label="Kendi el sonu ceza puanın">
-      <div class="penalty-title"><div><span>EL SONU ANALİZİ</span><h3>${won?'Bu eli kazandın!':'Neden bu kadar ceza aldın?'}</h3></div><strong>${hasScore?'+'+actual:'—'}<small>PUAN</small></strong></div>
+      <div class="penalty-title"><div><h3>El Sonu Detayı</h3></div><strong>${hasScore?'+'+actual:'—'}<small>PUAN</small></strong></div>
       ${won?'<p class="penalty-note">Eli kazandığın için ceza puanı almazsın.</p>':`<div class="penalty-card-label">Elinde kalan kartlar (${cards.length})</div>
       ${cards.length?`<div class="penalty-cards">${displayCards.map(({c,points})=>`<div class="penalty-card-item"><div class="penalty-mini-card ${suit(c.s).color==='red'?'red':''}" aria-label="${escapeHTML(cardName(c))}"><b>${escapeHTML(c.r)}</b><span>${suit(c.s).symbol}</span></div><strong>${points===null?'—':points} p</strong></div>`).join('')}</div>`:'<p class="penalty-note">Elinde kalan kart bilgisi bulunamadı.</p>'}
       <div class="penalty-equation"><div><small>Kart toplamı</small><b>${subtotal===null?'—':subtotal}</b></div><span>×</span><div><small>Çarpan</small><b>${multiplier??'—'}</b></div><span>=</span><div class="penalty-total"><small>Ceza puanın</small><b>${hasScore?actual:'—'}</b></div></div>
@@ -161,8 +161,8 @@
       ${last.length && r.status==='finished'?`<div class="badge-latest">Bu el: ${last.map(x=>`${x.icon} ${escapeHTML(byName(x.who))} — ${escapeHTML(x.name)}`).join(' · ')}</div>`:''}</div>`;
   }
   function tableRanking(r){
-    return `<div class="table-ranking" aria-label="Canlı puan sıralaması"><div class="table-ranking-title"><span>🏆 ANLIK SIRALAMA</span><small>Az puan lider</small></div><div class="table-ranking-grid">${standings(r).map((p,i)=>
-      `<div class="table-ranking-person ${i===0?'leading':''} ${p.id===r.my_id?'ranking-me':''}"><b>${i===0?'👑 ':''}${i+1}.</b><span>${escapeHTML(p.name)}</span><strong>${score(r,p.id)} <small>puan</small></strong></div>`).join('')}</div></div>`;
+    return `<div class="table-ranking" aria-label="Canlı puan sıralaması"><div class="table-ranking-title"><span>🏆 SKOR TABLOSU</span><small>En az puan kazanır</small></div><div class="table-ranking-grid">${standings(r).map((p,i)=>
+      `<div class="table-ranking-person ${i===0?'leading':''} ${p.id===r.my_id?'ranking-me':''}"><b>${i===0?'👑 ':''}${i+1}.</b><span>${escapeHTML(p.name)}${p.id===r.my_id?' <small>(Sen)</small>':''}</span><strong>${score(r,p.id)} <small>puan</small></strong></div>`).join('')}</div></div>`;
   }
   function tableEffect(){
     if(!app.effect || Date.now()>app.effectUntil) return '';
@@ -274,9 +274,22 @@
       <p class="waiting-caption">Her el 7 kartla başlar. İlk kart sinek ♣ olmalıdır. El sayısını oda sahibi belirler.</p>
     </div></main>`;
   }
+  function recordMove(r){
+    const key=r.code+':'+roundNo(r);
+    if(app.movesRound!==key || r.status==='lobby') {app.moves=[];app.movesRound=key;}
+    if(!r.last_action || r.status==='lobby') return;
+    const fingerprint=JSON.stringify([r.last_action,r.turn,r.top_card?.id,r.deck_count,r.penalty,r.direction,r.players.map(p=>[p.id,p.count]),r.status]);
+    if(app.moves[0]?.key===fingerprint)return;
+    app.moves.unshift({key:fingerprint,text:r.last_action});
+    app.moves=app.moves.slice(0,12);
+  }
+  function movesPanel(r){
+    const rows=app.moves.length?app.moves.map(m=>m.text):[r.last_action||'Oyun başlamak üzere.'];
+    return `<div class="live-moves"><button type="button" class="moves-toggle" data-action="toggle-moves" aria-expanded="${app.movesOpen}"><span>↶ <b>Son hamle</b></span><span class="move-latest">${escapeHTML(rows[0])}</span><span aria-hidden="true">${app.movesOpen?'−':'+'}</span></button>${app.movesOpen?`<div class="moves-list"><small>Bu cihazın gördüğü son hamleler</small>${rows.map(x=>`<p>${escapeHTML(x)}</p>`).join('')}</div>`:''}</div>`;
+  }
   function playerSeat(p,position){
     return `<div class="player-seat seat-${position} ${app.room.turn===p.id&&app.room.status==='playing'?'seat-turn':''}">
-      <div class="seat-info">${playerAvatar(p.name)}<span class="seat-text"><strong>${escapeHTML(p.name)}</strong><small>${p.count} kart ${app.room.host_id===p.id?'· ♛':''} ${p.count===1?'<em class="last-card-alert">SON KART!</em>':''}</small></span></div>
+      <div class="seat-info">${playerAvatar(p.name)}<span class="seat-text"><strong>${escapeHTML(p.name)}</strong><small>${p.count} kart ${app.room.host_id===p.id?'· ♛':''} ${p.count===1?'<em class="last-card-alert">SON KART!</em>':''}</small>${app.room.turn===p.id&&app.room.status==='playing'?'<span class="seat-thinking">● Sıra onda</span>':''}</span></div>
       ${cardBacks(p.count)}
     </div>`;
   }
@@ -291,7 +304,7 @@
     const top=getTop();
     const dynamicSuit=r.active_suit&&r.active_suit!==top?.s;
     const turnText=r.status==='finished'?`${escapeHTML(byName(r.winner_id))} ${roundNo(r)}. eli kazandı!`:
-       ownTurn?((r.opening_club||r.my_first_turn)?'İlk sıranda normal sinek ♣ at! 7, 10, As ve Vale yasak.':r.ace_chain?'As attın! Aynı türü veya başka As oyna.':penalty?`7 cezası: +${r.penalty} kart — 7 at veya çek.`:'Sıra sende, kartını oyna!'):
+       ownTurn?((r.opening_club||r.my_first_turn)?'İlk tur: yalnızca normal sinek ♣':r.ace_chain?'As serisi: aynı tür veya başka As':penalty?`7 cezası: +${r.penalty} kart — 7 at veya çek.`:'Uygun kartı seç ve oyna'):
        `Sıra ${escapeHTML(byName(r.turn))} oyuncusunda`;
     const drawTitle=(r.opening_club||r.my_first_turn)?'Sinek Bulana Kadar Çek':penalty?`${r.penalty} Kart Çek`:'Kart Çek';
     const roomCard=`<div class="panel-card room-panel"><div class="panel-heading"><h3>Oda: <span>${r.code}</span></h3><button data-action="copy-code" title="Oda kodunu kopyala">⧉</button><span class="count-pill">● ${r.players.length}/4</span></div>
@@ -309,23 +322,21 @@
     return `${header()}<main class="game-main ${app.preview?'is-preview':''}">
       ${app.preview?'<div class="preview-notice">👀 TASARIM ÖNİZLEMESİ — Bu masa çevrimiçi değil. Gerçek oyun için Supabase kurulumu gerekiyor.</div>':''}
       <section class="game-column">
-        <div class="game-meta"><div><span class="eyebrow">♠ PİS 7’Lİ · CANLI MASA</span><h1>Oyun Masası <span class="round-pill">${roundNo(r)} / ${roundTotal(r)}. EL</span></h1></div>
-          <div class="game-meta-right"><span class="room-small">ODA <b>${r.code}</b></span><span class="dir-tag">${r.direction===1?'↻ Saat yönü':'↺ Ters yön'}</span></div></div>
-        <div class="round-progress">EL ${r.round_no||1} / ${r.round_total||5} <span>•</span> ${r.match_complete?'MAÇ TAMAMLANDI':'EN AZ PUAN KAZANIR'} ${roundNo(r)===roundTotal(r)?'<span class="final-round-pill">🔥 FİNAL ELİ</span>':''}</div>
+        <div class="game-meta"><div><h1>Oyun Masası</h1><span class="game-room-label">Oda ${escapeHTML(r.code)} <button data-action="copy-code" aria-label="Oda kodunu kopyala">⧉</button></span></div>
+          <div class="game-meta-right"><span class="round-pill">EL ${roundNo(r)} / ${roundTotal(r)}</span>${roundNo(r)===roundTotal(r)?'<span class="final-round-pill">FİNAL</span>':''}</div></div>
         ${tableRanking(r)}
+        <div class="live-status ${ownTurn?'is-your-turn':''}" role="status"><div class="live-turn"><span class="spark-dot"></span><div><strong>${r.status==='finished'?'El tamamlandı':ownTurn?'Sıra sende':escapeHTML(byName(r.turn))+' oynuyor'}</strong><small>${turnText}</small></div></div><div class="live-status-chips"><span title="Oyun yönü">${r.direction===1?'↻ Saat yönü':'↺ Ters yön'}</span><span title="Aktif kart türü" class="active-type ${suit(r.active_suit).color}">${suit(r.active_suit).symbol} ${suit(r.active_suit).name}</span>${penalty?`<span class="live-penalty">+${r.penalty} ceza</span>`:''}</div></div>
         <div class="table-shell"><div class="felt-table"><div class="felt-emblem">♠ ♣</div>
           ${seats}
-          <div class="direction-hud ${r.direction===1?'clockwise':'counterclockwise'}" aria-label="Oyun yönü: ${r.direction===1?'saat yönü':'saat yönünün tersi'}"><span class="direction-arrow">${r.direction===1?'↻':'↺'}</span><span class="direction-text"><small>OYUN YÖNÜ</small><b>${r.direction===1?'SAAT YÖNÜ':'TERS YÖN'}</b></span></div>
           ${tableEffect()}
           <div class="middle-area">
             <div class="pile-group"><button ${ownTurn&&!app.preview&&canDraw()?'data-action="draw"':''} class="deck-stack ${ownTurn&&canDraw()?'pile-ready':''}" type="button" title="Kart çek" ${ownTurn&&!app.preview&&canDraw()?'':'disabled'}><span class="back-pattern">♠</span></button><span class="pile-label">ÇEKME DESTESİ <b>${r.deck_count}</b></span></div>
-            <div class="played-group main-played-card"><span class="current-card-title">ORTADAKİ KART</span>${top?cardHTML(top):''}<span class="pile-label">${top?escapeHTML(cardName(top)):'YERDEKİ KART'}</span>${dynamicSuit?`<div class="chosen-suit ${suit(r.active_suit).color}">SEÇİLEN: ${suit(r.active_suit).symbol} ${suit(r.active_suit).name}</div>`:''}</div>
+            <div class="played-group main-played-card"><span class="current-card-title">AKTİF KART</span>${top?cardHTML(top):''}<span class="pile-label">${top?escapeHTML(cardName(top)):'YERDEKİ KART'}</span>${dynamicSuit?`<div class="chosen-suit ${suit(r.active_suit).color}">SEÇİLEN: ${suit(r.active_suit).symbol} ${suit(r.active_suit).name}</div>`:''}</div>
           </div>
-          <div class="turn-indicator ${ownTurn?'my-turn':''}"><span class="spark-dot"></span>${turnText}</div>
-          <div class="my-seat-info">${playerAvatar(mine.name)}<span><strong>${escapeHTML(mine.name)} <span>(Sen)</span></strong><small>${r.hand.length} kart</small></span>${ownTurn?'<i>● SIRA SENDE</i>':''}</div>
+          <div class="my-seat-info ${ownTurn?'my-seat-active':''}">${playerAvatar(mine.name)}<span><strong>${escapeHTML(mine.name)} <span>(Sen)</span></strong><small>${r.hand.length} kart</small></span>${ownTurn?'<i>● SIRA SENDE</i>':''}</div>
         </div></div>
-        <div class="hand-zone"><div class="hand-heading"><span>ELİNDEKİ KARTLAR <b>${r.hand.length}</b></span><small>${ownTurn?'Bir kart seçerek oyna':'Rakibin hamlesi bekleniyor'}</small></div>
-          <div class="my-hand" role="group" aria-label="Elindeki kartlar">${options.map(c=>cardHTML(c,{selectable:!app.preview,selected:app.selected===c.id,legal:ownTurn&&c.legal,disabled:!ownTurn||!c.legal})).join('')||'<div class="empty-hand">Elinde kart kalmadı.</div>'}</div>
+        <div class="hand-zone"><div class="hand-heading"><span>ELİNDEKİ KARTLAR <b>${r.hand.length}</b></span><small>${ownTurn?`${options.filter(c=>c.legal).length} oynanabilir kart`:'Sıranı bekle'}</small></div>
+          <div class="my-hand ${options.length<=7?'fit-hand':''}" style="--hand-width:calc(${100/Math.max(1,options.length)}% - 4px)" role="group" aria-label="Elindeki kartlar">${options.map(c=>cardHTML(c,{selectable:!app.preview,selected:app.selected===c.id,legal:ownTurn&&c.legal,disabled:!ownTurn||!c.legal})).join('')||'<div class="empty-hand">Elinde kart kalmadı.</div>'}</div>
           <div class="action-bar">
             <button class="draw-btn" type="button" data-action="draw" ${!ownTurn||!canDraw()||app.busy||app.preview?'disabled':''}>▣ <span>${drawTitle}</span></button>
             <div class="action-hint">${ownTurn?(selectedCard?`Seçilen: <b>${escapeHTML(cardName(selectedCard))}</b>`:r.opening_club?'♣ İlk hamlede özel olmayan sinek zorunlu':r.my_first_turn?'İlk sıranda yalnızca normal sinek atılabilir':r.ace_chain?'As serisini tamamla':penalty?'7 cezası birikiyor':eligible?'Uygun kartı seç':'Atılacak kart yok, çek'):'Sıranı bekle'}</div>
@@ -333,6 +344,7 @@
             <button class="play-btn" data-action="play" ${!ownTurn||!selectedCard||!canPlay(selectedCard)||app.busy||app.preview?'disabled':''}>▶ <span>Kartı Oyna</span></button>
           </div>
         </div>
+        ${movesPanel(r)}
       </section>
       <aside class="side-column">${scorePanel}${badgePanel(r)}${roomCard}${rulesShort}<div class="panel-card activity-panel"><h3>◎ Son Hamle</h3><p>${escapeHTML(r.last_action || 'Oyun başlamak üzere.')}</p><span class="activity-foot">Diğer oyuncuların kartları gizlidir.</span></div></aside>
       ${r.status==='finished'?`<div class="winner-overlay"><div class="winner-panel score-finish"><div class="winner-cup">🏆</div>
@@ -402,7 +414,7 @@
     if (app.room && data.code===app.room.code && updated < lastSnapshot) return;
     const previous=app.room;
     const wasMyTurn=myTurn(), oldStatus=previous?.status;
-    app.room=data; app.screen='room'; lastSnapshot=updated;
+    app.room=data; app.screen='room'; lastSnapshot=updated;recordMove(data);
     if(previous?.code===data.code && previous.status==='playing' && data.status==='playing'){
       if(Number(data.penalty)>Number(previous.penalty) && Number(data.penalty)>0)
         triggerEffect('penalty',`+${Number(data.penalty)} CEZA!`,'7 zinciri büyüyor');
@@ -451,7 +463,7 @@
   function resetRoom(){
     app.screen='home';app.code=null;app.token=null;app.room=null;app.preview=false;
     app.selected=null;app.suitPicker=false;app.rulesOpen=false;app.busy=false;lastSnapshot=0;
-    app.effect=null;clearTimeout(effectTimer);
+    app.effect=null;app.moves=[];app.movesRound=null;app.movesOpen=false;clearTimeout(effectTimer);
     history.replaceState({},'',location.pathname);
     render();
   }
@@ -526,7 +538,7 @@
     });
   }
   function preview(){
-    cleanupConnection();app.preview=true;app.screen='room';app.selected=null;
+    cleanupConnection();app.preview=true;app.screen='room';app.selected=null;app.moves=[];app.movesRound=null;app.movesOpen=false;
     app.room={code:'482931',status:'playing',my_id:'me',host_id:'mert',players:[
       {id:'mert',name:'Mert',count:7},{id:'elif',name:'Elif',count:7},
       {id:'emre',name:'Emre',count:7},{id:'me',name:app.name||'Sen',count:7}],
@@ -583,6 +595,7 @@
     const action=el.dataset.action;
     if(action==='close-modal' && e.target!==el && el.classList.contains('modal-backdrop'))return;
     e.preventDefault();
+    if(action==='toggle-moves'){app.movesOpen=!app.movesOpen;render();}
     if(action==='rules'){app.rulesOpen=true;render();}
     if(action==='close-modal'){app.rulesOpen=false;render();}
     if(action==='cancel-suit'){app.suitPicker=false;render();}
