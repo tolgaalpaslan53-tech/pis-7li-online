@@ -236,3 +236,35 @@
 @media(max-width:650px) and (max-height:600px){.premium330 .table-shell{min-height:207px}.premium330 .table-ranking-person>strong{font-size:14px}.premium330 .table-ranking-title{margin-bottom:2px}.premium330 .table-ranking-person{padding:2px}.premium330 .my-hand.fit-hand .card-face{max-height:58px}.premium330 .game-bottom button{min-height:26px}.premium330 .seat-info .avatar{width:20px;height:20px}.premium330 .back-fan{height:17px}.premium330 .table-direction{top:27%;font-size:8px}.premium330 .felt-table .middle-area{top:54%}.premium330 .felt-table .main-played-card .card-face{width:48px;height:66px}.premium330 .deck-stack{width:43px;height:60px}.premium330 .action-bar button{min-height:39px!important}.compact-turn{min-height:28px}.premium330 .game-column{gap:4px}}
 .premium330 .table-ranking-person>strong{text-align:center}.premium330 .deck-stack:disabled{opacity:1}.premium330 .table-ranking-person>span{text-align:left}
 .victory330{position:relative}.p7-confetti{position:absolute;inset:0 0 auto;height:140px;overflow:hidden;pointer-events:none}.p7-confetti i{position:absolute;left:var(--x);top:-10px;width:6px;height:10px;background:var(--c);border-radius:2px;animation:p7confetti 1.2s var(--d) ease-out both}@keyframes p7confetti{0%{transform:translateY(-10px) rotate(0);opacity:1}75%{opacity:1}100%{transform:translateY(135px) rotate(300deg);opacity:0}}
+
+/* V3.3.1 — iOS/Android visible viewport; prevent page-level scrolling in game. */
+@media (max-width:650px){
+ html.p7-game-locked{height:100%;overflow:hidden;overscroll-behavior:none}
+ html.p7-game-locked body.game330{position:fixed;inset:0;width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+ html.p7-game-locked .game330 #app{position:fixed;inset:0 0 auto;width:100%;height:100vh;height:100dvh;height:var(--p7-visible-height,100dvh);min-height:0;max-height:var(--p7-visible-height,100dvh);overflow:hidden;overflow:clip;overflow-anchor:none;padding-bottom:env(safe-area-inset-bottom,0px)}
+ .game330 .mobile-game-header{position:relative;z-index:12;flex:0 0 auto;min-height:42px}
+ .game330 .game-main.premium330{flex:1 1 0;min-height:0;max-height:100%;overflow-x:hidden;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;margin:4px auto;align-items:flex-start}
+ .game330 .game-main.premium330 .game-column{min-height:100%;height:100%;flex:1 1 0;gap:5px}
+ .game330 .game-main.premium330 .table-ranking{position:sticky;top:0;z-index:9;flex:0 0 auto;padding:5px 6px;background:#102d22}
+ .game330 .game-main.premium330 .table-ranking-title{margin-bottom:3px;font-size:10px}
+ .game330 .game-main.premium330 .table-ranking-person{min-height:0;padding:3px;font-size:10px}
+ .game330 .game-main.premium330 .table-ranking-person>strong{margin:0;font-size:16px}
+ .game330 .game-main.premium330 .table-shell{flex:1 1 0;min-height:235px;height:auto;max-height:none}
+ .game330 .game-main.premium330 .hand-zone,.game330 .game-main.premium330 .game-bottom{flex:0 0 auto}
+ .game330 .game-main.premium330 .my-hand{overscroll-behavior-y:none}
+ .game330 #app.p7-short .premium330 .table-shell{min-height:200px}
+ .game330 #app.p7-short .premium330 .my-hand.fit-hand .card-face{max-height:65px}
+ .game330 #app.p7-short .premium330 .my-hand:not(.fit-hand) .card-face{height:65px;width:45px}
+ .game330 #app.p7-short .premium330 .felt-table .main-played-card .card-face{width:53px;height:73px}
+ .game330 #app.p7-short .premium330 .deck-stack{width:48px;height:68px}
+ .game330 #app.p7-short .premium330 .seat-info .avatar{width:22px;height:22px}
+ .game330 #app.p7-short .premium330 .back-fan{height:19px}
+ .game330 #app.p7-tiny .premium330 .table-shell{min-height:185px}
+ .game330 #app.p7-tiny .premium330 .game-column{gap:4px}
+ .game330 #app.p7-tiny .premium330 .my-hand.fit-hand .card-face{max-height:57px}
+ .game330 #app.p7-tiny .premium330 .compact-turn{min-height:28px;padding:4px 6px}
+ .game330 #app.p7-tiny .premium330 .game-bottom button{min-height:27px}
+ .game330 #app.p7-tiny .premium330 .table-ranking-person>strong{font-size:14px}
+ .game330 #app.p7-tiny .premium330 .table-direction{top:28%}
+ .game330 .winner-overlay,.game330 .modal-backdrop{max-height:var(--p7-visible-height,100dvh)}
+}

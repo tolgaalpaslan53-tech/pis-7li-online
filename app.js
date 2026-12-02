@@ -431,10 +431,30 @@
       <p>Sonraki oyuncu hangi türden kart oynasın?</p><div class="suit-grid">${Object.entries(SUITS).map(([key,v])=>`<button data-suit="${key}" class="pick-suit ${v.color}"><b>${v.symbol}</b><span>${v.name}</span></button>`).join('')}</div>
     </div></div>`;
   }
+  // Mobil tarayıcı çubukları açılıp kapandığında gerçek görünür alanı kullan.
+  function syncGameViewport(){
+    if(!document.documentElement.classList.contains('p7-game-locked')) return;
+    const vv=window.visualViewport;
+    const h=Math.floor(vv && vv.scale<=1.02 ? vv.height : window.innerHeight);
+    if(h>0){
+      root.style.setProperty('--p7-visible-height',`${h}px`);
+      root.classList.toggle('p7-short',h<680);
+      root.classList.toggle('p7-tiny',h<590);
+    }
+  }
+  window.addEventListener('resize',syncGameViewport,{passive:true});
+  window.visualViewport?.addEventListener('resize',syncGameViewport,{passive:true});
   function render(){
     let body = app.screen==='home' ? home() : app.screen==='room'&&app.room ?
       (app.room.status==='lobby' ? waiting() : game()) : `${header()}<div class="load-screen"><span class="small-spinner"></span> Odaya bağlanılıyor...</div>`;
-    document.body.classList.toggle('game330',app.screen==='room'&&!!app.room&&app.room.status!=='lobby');
+    const inGame=app.screen==='room'&&!!app.room&&app.room.status!=='lobby';
+    const lockGame=inGame && window.matchMedia('(max-width: 650px)').matches;
+    const entering=lockGame&&!document.documentElement.classList.contains('p7-game-locked');
+    if(entering && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    document.body.classList.toggle('game330',inGame);
+    document.documentElement.classList.toggle('p7-game-locked',lockGame);
+    if(lockGame){syncGameViewport();if(entering){window.scrollTo(0,0);root.scrollTop=0;}}
+    else{root.style.removeProperty('--p7-visible-height');root.classList.remove('p7-short','p7-tiny');}
     document.body.classList.toggle('no-motion330',!motionEnabled());
     if(app.panel) body+=extraPanel();
     if(app.rulesOpen) body+=rulesModal();
@@ -449,6 +469,11 @@
       body += `<aside class="p7-start-error" role="alert"><strong>⚠️ Maç başlatılamadı</strong><p>${escapeHTML(app.error)}</p><button type="button" data-action="retry-start">Tekrar dene</button><button type="button" data-action="dismiss-error">Kapat</button></aside>`;
     }
     root.innerHTML=body;
+    if(entering){
+      window.scrollTo(0,0);
+      root.querySelector('.game-main')?.scrollTo(0,0);
+      requestAnimationFrame(()=>{if(document.documentElement.classList.contains('p7-game-locked')){window.scrollTo(0,0);syncGameViewport();}});
+    }
     if(panelScroll!=null&&root.querySelector('.extra-modal'))root.querySelector('.extra-modal').scrollTop=panelScroll;
     const newWinner=root.querySelector('.winner-panel');
     if(newWinner && winnerScroll!=null) newWinner.scrollTop=winnerScroll;
