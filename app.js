@@ -76,6 +76,47 @@
   const score = (r,id) => Number(r?.scores?.[id]) || 0;
   const lastPoints = (r,id) => Number(r?.last_points?.[id]) || 0;
   const standings = r => [...(r?.players||[])].sort((a,b)=>score(r,a.id)-score(r,b.id) || a.name.localeCompare(b.name,'tr'));
+  // Sunucu dizisinde +1 saat yönüdür. Her oyuncu kendisini altta görür.
+  function relativeSeats(r){
+    const players=Array.isArray(r.players)?r.players:[];
+    const i=players.findIndex(p=>p.id===r.my_id);
+    if(i<0) return [];
+    const others=players.slice(i+1).concat(players.slice(0,i));
+    const positions=others.length===1?['top']:others.length===2?['left','right']:['left','top','right'];
+    return others.map((player,index)=>({player,position:positions[index]}));
+  }
+  function cardPoints(c){
+    const rank=String(c?.r||'');
+    if(rank==='A') return 15;
+    if(rank==='7') return 20;
+    if(rank==='J') return 10;
+    if(rank==='Q') return 12;
+    if(rank==='K') return 13;
+    return ['2','3','4','5','6','8','9','10'].includes(rank)?Number(rank):null;
+  }
+  function penaltyDetails(r){
+    if(r.status!=='finished') return '';
+    const cards=Array.isArray(r.hand)?r.hand:[];
+    const hasScore=r.last_points?.[r.my_id]!=null && Number.isFinite(Number(r.last_points[r.my_id]));
+    const actual=hasScore?Number(r.last_points[r.my_id]):null;
+    const rawMultiplier=r.finish_multiplier ?? r.history?.find(h=>Number(h.round)===roundNo(r))?.finish_multiplier;
+    const rank=r.finish_rank ?? r.history?.find(h=>Number(h.round)===roundNo(r))?.finish_rank;
+    const multiplier=[1,2,4].includes(Number(rawMultiplier))?Number(rawMultiplier):rank==='7'?4:['J','10','A'].includes(rank)?2:rank?1:null;
+    const reason=rank==='7'?'7 ile bitiş — ceza kartları dahil':rank==='J'?'Vale ile bitiş':rank==='10'?'10 ile bitiş':rank==='A'?'Geçerli As ile bitiş':rank?'Normal bitiş':'El sonu çarpanı';
+    const values=cards.map(cardPoints), valid=values.every(v=>v!==null);
+    const subtotal=valid?values.reduce((a,b)=>a+b,0):null;
+    const calculated=subtotal!==null && multiplier!==null?subtotal*multiplier:null;
+    const matches=hasScore && calculated!==null && calculated===actual;
+    const won=r.winner_id===r.my_id;
+    const displayCards=cards.map((c,i)=>({c,points:values[i]})).sort((a,b)=>a.c.s.localeCompare(b.c.s)||RANK_ORDER.indexOf(a.c.r)-RANK_ORDER.indexOf(b.c.r));
+    return `<section class="penalty-detail" aria-label="Kendi el sonu ceza puanın">
+      <div class="penalty-title"><div><span>EL SONU ANALİZİ</span><h3>${won?'Bu eli kazandın!':'Neden bu kadar ceza aldın?'}</h3></div><strong>${hasScore?'+'+actual:'—'}<small>PUAN</small></strong></div>
+      ${won?'<p class="penalty-note">Eli kazandığın için ceza puanı almazsın.</p>':`<div class="penalty-card-label">Elinde kalan kartlar (${cards.length})</div>
+      ${cards.length?`<div class="penalty-cards">${displayCards.map(({c,points})=>`<div class="penalty-card-item"><div class="penalty-mini-card ${suit(c.s).color==='red'?'red':''}" aria-label="${escapeHTML(cardName(c))}"><b>${escapeHTML(c.r)}</b><span>${suit(c.s).symbol}</span></div><strong>${points===null?'—':points} p</strong></div>`).join('')}</div>`:'<p class="penalty-note">Elinde kalan kart bilgisi bulunamadı.</p>'}
+      <div class="penalty-equation"><div><small>Kart toplamı</small><b>${subtotal===null?'—':subtotal}</b></div><span>×</span><div><small>Çarpan</small><b>${multiplier??'—'}</b></div><span>=</span><div class="penalty-total"><small>Ceza puanın</small><b>${hasScore?actual:'—'}</b></div></div>
+      <p class="penalty-note">${escapeHTML(reason)}${matches?' · Hesap doğrulandı.':calculated!==null && hasScore?' · Kart hesabı '+calculated+'; resmi sunucu puanı '+actual+'.': ' · Resmi puan sunucudan alınır.'}</p>`}
+      <div class="penalty-match-total">Maçtaki toplam ceza <b>${score(r,r.my_id)} puan</b></div></section>`;
+  }
   // Rozetler yalnizca sunucunun tamamladigi el gecmisinden hesaplanir.
   const BADGES = {
     seven:{icon:'👑',name:'Yedili Kralı',description:'7 ile el bitir'},
@@ -241,9 +282,7 @@
   }
   function game(){
     const r=app.room, mine=r.players.find(isMe)||{name:'Sen',count:0};
-    const others=r.players.filter(p=>p.id!==r.my_id);
-    const places=others.length===1?['top']:others.length===2?['left','right']:['left','top','right'];
-    const seats=others.map((p,i)=>playerSeat(p,places[i])).join('');
+    const seats=relativeSeats(r).map(({player,position})=>playerSeat(player,position)).join('');
     const ownTurn=myTurn(), penalty=r.penalty>0;
     const options=(r.hand||[]).map(c=>({...c,legal:canPlay(c)}));
     options.sort((a,b)=>a.s.localeCompare(b.s) || RANK_ORDER.indexOf(a.r)-RANK_ORDER.indexOf(b.r));
@@ -302,6 +341,7 @@
         <h2>${r.match_complete?(()=>{const sorted=standings(r),leaders=sorted.filter(p=>score(r,p.id)===score(r,sorted[0].id));return leaders.length>1?`BERABERE: ${leaders.map(p=>escapeHTML(p.name)).join(' & ')}`:`${escapeHTML(sorted[0].name)} MAÇI KAZANDI!`;})():r.winner_id===r.my_id?'BU ELİ KAZANDIN!':`${escapeHTML(byName(r.winner_id))} ELİ KAZANDI!`}</h2>
         <p>${r.match_complete?'Maç bitti! Toplamda en az ceza puanı alan kazanır.':'El sonu puanları hesaplandı. Oda sahibi sıradaki eli başlatabilir.'}</p>
         <div class="finish-table"><div class="finish-table-title"><span>OYUNCU</span><span>EL / TOPLAM PUAN</span></div>${scoreRows(r,true)}</div>
+        ${penaltyDetails(r)}
         ${(()=>{const badges=achievements(r).filter(b=>b.round===roundNo(r));return badges.length?`<div class="finish-badges"><strong>🏅 BU ELİN ROZETLERİ</strong>${badges.map(b=>`<div><span>${b.icon}</span><span><b>${escapeHTML(b.name)}</b><small>${escapeHTML(byName(b.who))}</small></span></div>`).join('')}</div>`:'';})()}
         ${isHost()&&!app.preview?`<button class="primary-btn" data-action="start">${r.match_complete?'Yeni Maç Başlat ↻':`${roundNo(r)+1}. Ele Geç →`}</button>`:
         `<div class="waiting-hint">${app.preview?'':'Oda sahibinin devam etmesi bekleniyor.'}</div>`}
@@ -333,6 +373,8 @@
       (app.room.status==='lobby' ? waiting() : game()) : `${header()}<div class="load-screen"><span class="small-spinner"></span> Odaya bağlanılıyor...</div>`;
     if(app.rulesOpen) body+=rulesModal();
     if(app.suitPicker) body+=suitModal();
+    const oldWinner=root.querySelector('.winner-panel');
+    const winnerScroll=oldWinner?.scrollTop;
     const oldHand=root.querySelector('.my-hand');
     const handLeft=oldHand ? oldHand.scrollLeft : null;
     const handWasAtEnd=oldHand ? oldHand.scrollLeft + oldHand.clientWidth >= oldHand.scrollWidth-3 : false;
@@ -340,6 +382,8 @@
       body += `<aside class="p7-start-error" role="alert"><strong>⚠️ Maç başlatılamadı</strong><p>${escapeHTML(app.error)}</p><button type="button" data-action="retry-start">Tekrar dene</button><button type="button" data-action="dismiss-error">Kapat</button></aside>`;
     }
     root.innerHTML=body;
+    const newWinner=root.querySelector('.winner-panel');
+    if(newWinner && winnerScroll!=null) newWinner.scrollTop=winnerScroll;
     const newHand=root.querySelector('.my-hand');
     if(newHand && handLeft !== null){
       newHand.scrollLeft=handWasAtEnd ? newHand.scrollWidth-newHand.clientWidth : handLeft;
