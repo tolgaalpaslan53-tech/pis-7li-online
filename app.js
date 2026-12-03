@@ -293,7 +293,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
     return `<div class="live-moves"><button type="button" class="moves-toggle" data-action="toggle-moves" aria-expanded="${app.movesOpen}"><span>↶ <b>Son hamle</b></span><span class="move-latest">${escapeHTML(rows[0])}</span><span aria-hidden="true">${app.movesOpen?'−':'+'}</span></button>${app.movesOpen?`<div class="moves-list"><small>Bu cihazın gördüğü son hamleler</small>${rows.map(x=>`<p>${escapeHTML(x)}</p>`).join('')}</div>`:''}</div>`;
   }
   function playerSeat(p,position){
-    return `<div class="player-seat seat-${position} ${p.count===1?'seat-last':''} ${app.room.turn===p.id&&app.room.status==='playing'?'seat-turn':''}">
+    return `<div data-voice-player="${escapeHTML(p.id)}" class="player-seat seat-${position} ${p.count===1?'seat-last':''} ${app.room.turn===p.id&&app.room.status==='playing'?'seat-turn':''}">
       <div class="seat-info">${playerAvatar(p.name,'',p.bot)}<span class="seat-text"><strong>${escapeHTML(p.name)}</strong><small>${p.count} kart ${app.room.host_id===p.id?'· ♛':''} ${p.count===1?'<em class="last-card-alert">SON KART!</em>':''}</small>${app.room.turn===p.id&&app.room.status==='playing'?'<span class="seat-thinking">● Sıra onda</span>':''}</span></div>
       ${cardBacks(p.count)}
     </div>`;
@@ -326,7 +326,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
             <div class="played-group main-played-card"><span class="current-card-title">AKTİF KART</span>${top?cardHTML(top):''}<span class="pile-label">${top?escapeHTML(cardName(top)):'YERDEKİ KART'}</span>${dynamicSuit?`<div class="chosen-suit ${suit(r.active_suit).color}">SEÇİLEN: ${suit(r.active_suit).symbol} ${suit(r.active_suit).name}</div>`:''}</div>
           </div>
           ${penalty?`<div class="penalty-chip">+${Number(r.penalty)} KART CEZASI</div>`:''}
-          <div class="my-seat-info ${ownTurn?'my-seat-active':''}">${playerAvatar(mine.name)}<span><strong>${escapeHTML(mine.name)} ${mine.name==='Sen'?'':'<span>(Sen)</span>'}</strong><small>${r.hand.length} kart</small></span><i>${ownTurn?'● SIRA SENDE':''}</i></div>
+          <div data-voice-player="${escapeHTML(r.my_id)}" class="my-seat-info ${ownTurn?'my-seat-active':''}">${playerAvatar(mine.name)}<span><strong>${escapeHTML(mine.name)} ${mine.name==='Sen'?'':'<span>(Sen)</span>'}</strong><small>${r.hand.length} kart</small></span><i>${ownTurn?'● SIRA SENDE':''}</i></div>
         </div></div>
         <div class="compact-turn ${ownTurn?'is-your-turn':''}" role="status"><strong>${waitingText}</strong><span>${hint}</span></div>
         <div class="hand-zone"><div class="hand-heading"><span>ELİNDEKİ KARTLAR <b>${r.hand.length}</b></span><small>${ownTurn?`Oynanabilir: ${options.filter(c=>c.legal).length}`:'Sıranı bekle'}</small></div>
@@ -337,7 +337,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
             ${r.drawn&&ownTurn?`<button class="pass-btn" data-action="pass" ${app.busy||app.preview?'disabled':''}>Pas Geç</button>`:''}
           </div>
         </div>
-        <nav class="game-bottom" aria-label="Oyun menüsü"><button data-action="show-moves">↶ <span>Hamleler</span></button><button data-action="rules">ⓘ <span>Kurallar</span></button><button data-action="show-stats">▥ <span>İstatistik</span></button><button data-action="${app.preview?'close-preview':'leave'}">⇥ <span>${app.preview?'Çık':'Ayrıl'}</span></button></nav>
+        <nav class="game-bottom ${app.preview?'':'voice-enabled'}" aria-label="Oyun menüsü">${app.preview?'':'<button type="button" data-voice-open aria-label="Sesli sohbet"><span class="voice-nav-icon" aria-hidden="true">♩</span><span>Sesli sohbet</span></button>'}<button data-action="show-moves">↶ <span>Hamleler</span></button><button data-action="rules">ⓘ <span>Kurallar</span></button><button data-action="show-stats">▥ <span>İstatistik</span></button><button data-action="${app.preview?'close-preview':'leave'}">⇥ <span>${app.preview?'Çık':'Ayrıl'}</span></button></nav>
       </section>
       ${r.status==='finished'?`<div class="winner-overlay"><div class="winner-panel score-finish ${r.winner_id===r.my_id?'victory330':''}"><div class="winner-cup">🏆</div>${r.winner_id===r.my_id&&motionEnabled()?`<div class="p7-confetti" aria-hidden="true">${Array.from({length:16},(_,i)=>`<i style="--x:${(i*47)%100}%;--d:${(i%5)*.07}s;--c:${['#efc66d','#67db9d','#e88d75','#f7ead0'][i%4]}"></i>`).join('')}</div>`:''}
         ${r.finish_rank==='7'?`<div class="seven-finish-alert"><strong>×4 CEZA!</strong><span>Rakiplere toplam ${Number(r.seven_finish_drawn)||0} kart çektirildi. Yedili zinciri hesaba katıldı.</span></div>`:''}
@@ -483,6 +483,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
       for(const [id,value,auto] of homeDraft.fields){const el=root.querySelector('#'+id);if(el&&value!==undefined){el.value=value;if(auto!==undefined)el.dataset.autoname=auto;}}
     }
     window.P7Social?.updateHome?.();
+    window.P7Voice?.syncRoom(app.screen==='room' && app.room && !app.preview ? {code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status} : null);
     if(entering){
       window.scrollTo(0,0);
       root.querySelector('.game-main')?.scrollTo(0,0);
@@ -633,6 +634,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
     });
   }
   async function leave(){
+    window.P7Voice?.disconnect();
     if (app.preview){resetRoom();return;}
     const code=app.code,token=app.token;
     await busyTask(async()=>{
@@ -755,5 +757,6 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
   }
   window.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   window.P7Game={context:()=>app.room&&!app.preview?{code:app.code,status:app.room.status,host:isHost()}: {},create:async name=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await create(name);},join:async(name,code)=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await join(name,code);}};
+  window.P7Voice?.init(client);
   boot();
 })();
