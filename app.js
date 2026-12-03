@@ -337,7 +337,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
             ${r.drawn&&ownTurn?`<button class="pass-btn" data-action="pass" ${app.busy||app.preview?'disabled':''}>Pas Geç</button>`:''}
           </div>
         </div>
-        <nav class="game-bottom ${app.preview?'':'voice-enabled'}" aria-label="Oyun menüsü">${app.preview?'':'<button type="button" data-voice-open aria-label="Sesli sohbet"><span class="voice-nav-icon" aria-hidden="true">♩</span><span>Sesli sohbet</span></button>'}<button data-action="show-moves">↶ <span>Hamleler</span></button><button data-action="rules">ⓘ <span>Kurallar</span></button><button data-action="show-stats">▥ <span>İstatistik</span></button><button data-action="${app.preview?'close-preview':'leave'}">⇥ <span>${app.preview?'Çık':'Ayrıl'}</span></button></nav>
+        <nav class="game-bottom ${app.preview?'':'voice-enabled chat-enabled'}" aria-label="Oyun menüsü">${app.preview?'':'<button type="button" data-voice-open aria-label="Sesli sohbet"><span class="voice-nav-icon" aria-hidden="true">♩</span><span>Sesli sohbet</span></button><button type="button" data-chat-open aria-label="Masa mesajları"><span class="chat-nav-icon" aria-hidden="true">✉</span><span>Mesajlar</span><b class="chat-unread" hidden></b></button>'}<button data-action="show-moves">↶ <span>Hamleler</span></button><button data-action="rules">ⓘ <span>Kurallar</span></button><button data-action="show-stats">▥ <span>İstatistik</span></button><button data-action="${app.preview?'close-preview':'leave'}">⇥ <span>${app.preview?'Çık':'Ayrıl'}</span></button></nav>
       </section>
       ${r.status==='finished'?`<div class="winner-overlay"><div class="winner-panel score-finish ${r.winner_id===r.my_id?'victory330':''}"><div class="winner-cup">🏆</div>${r.winner_id===r.my_id&&motionEnabled()?`<div class="p7-confetti" aria-hidden="true">${Array.from({length:16},(_,i)=>`<i style="--x:${(i*47)%100}%;--d:${(i%5)*.07}s;--c:${['#efc66d','#67db9d','#e88d75','#f7ead0'][i%4]}"></i>`).join('')}</div>`:''}
         ${r.finish_rank==='7'?`<div class="seven-finish-alert"><strong>×4 CEZA!</strong><span>Rakiplere toplam ${Number(r.seven_finish_drawn)||0} kart çektirildi. Yedili zinciri hesaba katıldı.</span></div>`:''}
@@ -484,6 +484,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
     }
     window.P7Social?.updateHome?.();
     window.P7Voice?.syncRoom(app.screen==='room' && app.room && !app.preview ? {code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status} : null);
+    window.P7TableChat?.syncRoom(app.screen==='room' && app.room && !app.preview ? {code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status} : null);
     if(entering){
       window.scrollTo(0,0);
       root.querySelector('.game-main')?.scrollTo(0,0);
@@ -758,5 +759,6 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
   window.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   window.P7Game={context:()=>app.room&&!app.preview?{code:app.code,status:app.room.status,host:isHost()}: {},create:async name=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await create(name);},join:async(name,code)=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await join(name,code);}};
   window.P7Voice?.init(client);
+  window.P7TableChat?.init(client);
   boot();
 })();
