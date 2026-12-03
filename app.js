@@ -227,31 +227,31 @@
     </header>`;
   }
   function decorCards(){return `<div class="hero-cards" aria-hidden="true"><div class="float-card card-one"><b>7</b><span>♥</span></div><div class="float-card card-two"><b>A</b><span>♣</span></div><div class="float-card card-three"><b>J</b><span>♠</span></div></div>`;}
+const UI_ICONS={"home": "<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>", "profile": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21v-2a8 8 0 0 1 16 0v2\"/>", "friends": "<circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M2 21v-3a7 7 0 0 1 14 0v3M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2\"/>", "groups": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/>", "history": "<path d=\"M8 21h8m-4-4v4M7 3h10v8a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4\"/>", "invites": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"m3 7 9 6 9-6\"/>", "create": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"M12 8v8m-4-4h8\"/>", "join": "<path d=\"M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5\"/>", "rules": "<path d=\"M12 6a7 7 0 0 0-9-2v15a7 7 0 0 1 9 2 7 7 0 0 1 9-2V4a7 7 0 0 0-9 2v15\"/>", "arrow": "<path d=\"m9 18 6-6-6-6\"/>", "edit": "<path d=\"m15 5 4 4M4 20l4-1L20 7a2 2 0 0 0-4-4L4 15z\"/>"};
+function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI_ICONS[k]||UI_ICONS.profile}</svg>`;}
   function home(){
-    return `${header()}<main class="home-wrap">
-      <section class="welcome-panel home342-hero">
-        <div class="hero-copy"><span class="eyebrow"><i></i> CANLI İSKAMBİL</span>
-          <h1>Masaya hoş geldin<span>.</span></h1>
-          <p>Arkadaşlarınla özel oda kur veya botlarla oyna. En fazla 4 oyuncu.</p>
-        </div>${decorCards()}
-      </section>
-      <section class="home342-account" aria-label="Oyuncu hesabı"><button type="button" class="home342-account-main" data-action="social" data-tab="profile"><span class="home342-icon">♠</span><span><small>OYUNCU HESABI</small><strong data-social-account>Giriş yap / Hesap oluştur</strong><small data-social-status>Misafir olarak da oynayabilirsin</small></span><b>›</b></button><div class="home342-nav">${[['friends','♧','Arkadaşlar'],['groups','▦','Gruplar'],['history','↺','Kariyer'],['invites','✉','Davetler']].map(([tab,ic,title])=>`<button type="button" data-action="social" data-tab="${tab}"><span aria-hidden="true">${ic}</span>${title}${tab==='invites'?'<i data-social-count hidden></i>':tab==='friends'?'<i data-social-friend-count hidden></i>':''}</button>`).join('')}</div></section>
-      <div class="home342-section-title"><h2>Oyun başlat</h2><small>Özel masalar</small></div><section class="entry-grid">
-        <form id="create-form" class="entry-card main-entry">
-          <div class="entry-head"><span class="round-icon">✦</span><div><h2>Yeni Oda Oluştur</h2><p>Masayı kur, arkadaşlarını davet et</p></div></div>
+    return `${header()}<main class="home-wrap home344">
+      <div class="home344-heading"><div><span class="h344-kicker">OYUN MERKEZİ</span><h1>Masaya hoş geldin<span>.</span></h1></div><button type="button" class="h344-head-icon" data-action="social" data-tab="invites" aria-label="Oyun davetleri">${uiIcon('invites')}<i data-social-count hidden></i></button></div>
+      <section class="home344-account" aria-label="Oyuncu hesabı"><button type="button" class="home342-account-main" data-action="social" data-tab="profile"><span class="h344-avatar" data-home-avatar>♠</span><span><small>OYUNCU PROFİLİ</small><strong data-social-account>Giriş yap / Hesap oluştur</strong><small data-social-status>Misafir olarak da oynayabilirsin</small></span><b>${uiIcon('arrow')}</b></button><div class="h344-stats" data-home-stats hidden><div><strong data-home-matches>—</strong><small>Maç</small></div><div><strong data-home-wins>—</strong><small>Galibiyet</small></div><div><strong data-home-rate>—</strong><small>Kazanma</small></div></div></section>
+      <section class="h344-play"><div class="h344-play-copy"><span class="h344-kicker">ÖZEL MASALAR</span><h2>Oyun zamanı.</h2><p>2–4 oyuncu · Canlı iskambil</p></div>${decorCards()}</section>
+      <section class="entry-grid h344-modes"><details class="home344-mode home344-create"><summary><span class="mode-icon">${uiIcon('create')}</span><span><strong>Oda oluştur</strong><small>Arkadaşlarınla veya botlarla</small></span><span class="mode-arrow">${uiIcon('arrow')}</span></summary><form id="create-form" class="entry-card main-entry">
+          
           <label for="create-name">Oyuncu adın</label><input id="create-name" name="name" maxlength="20" minlength="2" autocomplete="nickname" placeholder="Örn. Tolga" value="${escapeHTML(app.name)}" required />
           <button class="primary-btn" type="submit" ${app.busy?'disabled':''}>${app.busy?'İşleniyor...':'Odayı Oluştur'} <span>→</span></button>
         </form>
-        <form id="join-form" class="entry-card">
-          <div class="entry-head"><span class="round-icon alt-icon">♣</span><div><h2>Odaya Katıl</h2><p>Arkadaşının 6 haneli oda kodunu gir</p></div></div>
+        </details><details class="home344-mode home344-join" ${app.joinCode?'open':''}><summary><span class="mode-icon">${uiIcon('join')}</span><span><strong>Odaya katıl</strong><small>6 haneli oda koduyla</small></span><span class="mode-arrow">${uiIcon('arrow')}</span></summary><form id="join-form" class="entry-card">
+          
           <label for="join-name">Oyuncu adın</label><input id="join-name" name="name" maxlength="20" minlength="2" autocomplete="nickname" placeholder="Örn. Mert" value="${escapeHTML(app.name)}" required />
           <label for="join-code">Oda kodu</label><input id="join-code" name="code" maxlength="6" minlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" value="${escapeHTML(app.joinCode)}" required />
           <button class="secondary-btn" type="submit" ${app.busy?'disabled':''}>Odaya Gir <span>→</span></button>
         </form>
-      </section>
+      </details></section>
+      <div class="h344-section-title"><h2>Sosyal merkez</h2><small>Arkadaşlarınla bağlantıda kal</small></div>
+      <section class="h344-social-grid">${[['friends','Arkadaşlar','Oyuncu ara ve davet et'],['groups','Gruplar','Özel arkadaş toplulukları'],['history','Kariyer','Maçların ve rekorların'],['invites','Davetler','Gelen oyun davetleri']].map(([tab,title,desc])=>`<button type="button" data-action="social" data-tab="${tab}"><span class="h344-social-icon">${uiIcon(tab)}</span><span><strong>${title}</strong><small>${desc}</small></span>${tab==='invites'?'<i data-social-count hidden></i>':tab==='friends'?'<i data-social-friend-count hidden></i>':''}</button>`).join('')}</section>
       ${!configured?`<div class="setup-notice"><strong>⚙️ Kurulum gerekli</strong><span>Canlı oyun için <code>supabase.sql</code> dosyasını çalıştırıp <code>config.js</code> içine Supabase URL ve publishable/anon anahtarını ekle. Bu sırada tasarımı önizleyebilirsin.</span></div>`:''}
-      <div class="preview-line"><button type="button" class="link-button" data-action="preview">Örnek oyun masasını gör <span>↗</span></button></div>
-      <p class="home-footer">Pis 7’li Online · Arkadaşlarınla özel masada oyna</p>
+      
+      <div class="h344-help"><button type="button" data-action="rules">${uiIcon('rules')} Oyun kuralları</button><button type="button" data-action="preview">Örnek oyun masasını gör ${uiIcon('arrow')}</button></div>
+      <nav class="h344-bottom" aria-label="Ana menü">${[['home','Ana sayfa'],['friends','Arkadaşlar'],['groups','Gruplar'],['history','Kariyer'],['profile','Profil']].map(([k,t])=>`<button type="button" data-action="${k==='home'?'home':'social'}" data-tab="${k}" ${k==='home'?'aria-current="page"':''}>${uiIcon(k)}<span>${t}</span></button>`).join('')}</nav>
     </main>`;
   }
   function waiting(){
@@ -469,7 +469,19 @@
     if(app.error && app.screen==='room' && app.room?.status==='lobby'){
       body += `<aside class="p7-start-error" role="alert"><strong>⚠️ Maç başlatılamadı</strong><p>${escapeHTML(app.error)}</p><button type="button" data-action="retry-start">Tekrar dene</button><button type="button" data-action="dismiss-error">Kapat</button></aside>`;
     }
+    // Keep open room forms and unfinished input when a home render is triggered.
+    const homeDraft=app.screen==='home'&&root.querySelector('.home344') ? {
+      createOpen:root.querySelector('.home344-create')?.open,
+      joinOpen:root.querySelector('.home344-join')?.open,
+      fields:['create-name','join-name','join-code'].map(id=>{const el=root.querySelector('#'+id);return [id,el?.value,el?.dataset.autoname];})
+    }:null;
     root.innerHTML=body;
+    if(homeDraft){
+      const createForm=root.querySelector('.home344-create'),joinForm=root.querySelector('.home344-join');
+      if(createForm)createForm.open=homeDraft.createOpen;
+      if(joinForm)joinForm.open=homeDraft.joinOpen;
+      for(const [id,value,auto] of homeDraft.fields){const el=root.querySelector('#'+id);if(el&&value!==undefined){el.value=value;if(auto!==undefined)el.dataset.autoname=auto;}}
+    }
     window.P7Social?.updateHome?.();
     if(entering){
       window.scrollTo(0,0);
