@@ -229,14 +229,14 @@
   function decorCards(){return `<div class="hero-cards" aria-hidden="true"><div class="float-card card-one"><b>7</b><span>♥</span></div><div class="float-card card-two"><b>A</b><span>♣</span></div><div class="float-card card-three"><b>J</b><span>♠</span></div></div>`;}
   function home(){
     return `${header()}<main class="home-wrap">
-      <section class="welcome-panel">
-        <div class="hero-copy"><span class="eyebrow"><i></i> ARKADAŞLARINLA CANLI İSKAMBİL</span>
-          <h1>MASA HAZIR.<br/><span>KARTLAR SENİ BEKLİYOR.</span></h1>
-          <p>En fazla 4 kişiyle özel oda kur. Oda kodunu paylaş, rakiplerin bağlansın, eğlence başlasın!</p>
-          <div class="feature-row"><span>♠ 4 Kişiye Kadar</span><span>⌁ Canlı Oyun</span><span>◇ Ücretsiz</span></div>
+      <section class="welcome-panel home342-hero">
+        <div class="hero-copy"><span class="eyebrow"><i></i> CANLI İSKAMBİL</span>
+          <h1>Masaya hoş geldin<span>.</span></h1>
+          <p>Arkadaşlarınla özel oda kur veya botlarla oyna. En fazla 4 oyuncu.</p>
         </div>${decorCards()}
       </section>
-      <div class="social-home"><button data-action="social" class="secondary-btn">♠ Profil · Arkadaşlar · Gruplar</button></div><section class="entry-grid">
+      <section class="home342-account" aria-label="Oyuncu hesabı"><button type="button" class="home342-account-main" data-action="social" data-tab="profile"><span class="home342-icon">♠</span><span><small>OYUNCU HESABI</small><strong data-social-account>Giriş yap / Hesap oluştur</strong><small data-social-status>Misafir olarak da oynayabilirsin</small></span><b>›</b></button><div class="home342-nav">${[['friends','♧','Arkadaşlar'],['groups','▦','Gruplar'],['history','↺','Kariyer'],['invites','✉','Davetler']].map(([tab,ic,title])=>`<button type="button" data-action="social" data-tab="${tab}"><span aria-hidden="true">${ic}</span>${title}${tab==='invites'?'<i data-social-count hidden></i>':tab==='friends'?'<i data-social-friend-count hidden></i>':''}</button>`).join('')}</div></section>
+      <div class="home342-section-title"><h2>Oyun başlat</h2><small>Özel masalar</small></div><section class="entry-grid">
         <form id="create-form" class="entry-card main-entry">
           <div class="entry-head"><span class="round-icon">✦</span><div><h2>Yeni Oda Oluştur</h2><p>Masayı kur, arkadaşlarını davet et</p></div></div>
           <label for="create-name">Oyuncu adın</label><input id="create-name" name="name" maxlength="20" minlength="2" autocomplete="nickname" placeholder="Örn. Tolga" value="${escapeHTML(app.name)}" required />
@@ -251,7 +251,7 @@
       </section>
       ${!configured?`<div class="setup-notice"><strong>⚙️ Kurulum gerekli</strong><span>Canlı oyun için <code>supabase.sql</code> dosyasını çalıştırıp <code>config.js</code> içine Supabase URL ve publishable/anon anahtarını ekle. Bu sırada tasarımı önizleyebilirsin.</span></div>`:''}
       <div class="preview-line"><button type="button" class="link-button" data-action="preview">Örnek oyun masasını gör <span>↗</span></button></div>
-      <p class="home-footer">Misafir olarak oyna veya sosyal hesabınla bağlan · GitHub Pages + Supabase</p>
+      <p class="home-footer">Pis 7’li Online · Arkadaşlarınla özel masada oyna</p>
     </main>`;
   }
   function waiting(){
@@ -470,6 +470,7 @@
       body += `<aside class="p7-start-error" role="alert"><strong>⚠️ Maç başlatılamadı</strong><p>${escapeHTML(app.error)}</p><button type="button" data-action="retry-start">Tekrar dene</button><button type="button" data-action="dismiss-error">Kapat</button></aside>`;
     }
     root.innerHTML=body;
+    window.P7Social?.updateHome?.();
     if(entering){
       window.scrollTo(0,0);
       root.querySelector('.game-main')?.scrollTo(0,0);
@@ -687,7 +688,7 @@
     if(action==='close-modal' && e.target!==el && el.classList.contains('modal-backdrop'))return;
     e.preventDefault();
     if(action==='close-extra'&&e.target!==el&&el.classList.contains('modal-backdrop'))return;
-    if(action==='social'){window.P7Social?.open(app.room?'friends':'profile');return;}
+    if(action==='social'){window.P7Social?.open(el.dataset.tab||(app.room?'friends':'profile'));return;}
     if(action==='settings'){app.panel='settings';render();}
     if(action==='show-moves'){app.panel='moves';render();}
     if(action==='show-stats'){app.panel='stats';render();}
