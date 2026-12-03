@@ -231,7 +231,7 @@ const UI_ICONS={"home": "<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 
 function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI_ICONS[k]||UI_ICONS.profile}</svg>`;}
   function home(){
     return `${header()}<main class="home-wrap home344">
-      <div class="home344-heading"><div><span class="h344-kicker">OYUN MERKEZİ</span><h1>Masaya hoş geldin<span>.</span></h1></div><button type="button" class="h344-head-icon" data-action="social" data-tab="invites" aria-label="Oyun davetleri">${uiIcon('invites')}<i data-social-count hidden></i></button></div>
+      <div class="home344-heading"><div><span class="h344-kicker">OYUN MERKEZİ</span><h1>Masaya hoş geldin<span>.</span></h1></div><button type="button" class="h344-head-icon" data-action="n-notes" aria-label="Bildirim merkezi">🔔<i data-n-count hidden></i></button></div>
       <section class="home344-account" aria-label="Oyuncu hesabı"><button type="button" class="home342-account-main" data-action="social" data-tab="profile"><span class="h344-avatar" data-home-avatar>♠</span><span><small>OYUNCU PROFİLİ</small><strong data-social-account>Giriş yap / Hesap oluştur</strong><small data-social-status>Misafir olarak da oynayabilirsin</small></span><b>${uiIcon('arrow')}</b></button><div class="h344-stats" data-home-stats hidden><div><strong data-home-matches>—</strong><small>Maç</small></div><div><strong data-home-wins>—</strong><small>Galibiyet</small></div><div><strong data-home-rate>—</strong><small>Kazanma</small></div></div></section>
       <section class="h344-play"><div class="h344-play-copy"><span class="h344-kicker">ÖZEL MASALAR</span><h2>Oyun zamanı.</h2><p>2–4 oyuncu · Canlı iskambil</p></div>${decorCards()}</section>
       <section class="entry-grid h344-modes"><details class="home344-mode home344-create"><summary><span class="mode-icon">${uiIcon('create')}</span><span><strong>Oda oluştur</strong><small>Arkadaşlarınla veya botlarla</small></span><span class="mode-arrow">${uiIcon('arrow')}</span></summary><form id="create-form" class="entry-card main-entry">
@@ -246,11 +246,11 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
           <button class="secondary-btn" type="submit" ${app.busy?'disabled':''}>Odaya Gir <span>→</span></button>
         </form>
       </details></section>
-      <div class="h344-section-title"><h2>Sosyal merkez</h2><small>Arkadaşlarınla bağlantıda kal</small></div>
+      <section id="n360-home-friends" class="n360-home-friends"></section><div class="h344-section-title"><h2>Sosyal merkez</h2><small>Arkadaşlarınla bağlantıda kal</small></div>
       <section class="h344-social-grid">${[['friends','Arkadaşlar','Oyuncu ara ve davet et'],['groups','Gruplar','Özel arkadaş toplulukları'],['history','Kariyer','Maçların ve rekorların'],['invites','Davetler','Gelen oyun davetleri']].map(([tab,title,desc])=>`<button type="button" data-action="social" data-tab="${tab}"><span class="h344-social-icon">${uiIcon(tab)}</span><span><strong>${title}</strong><small>${desc}</small></span>${tab==='invites'?'<i data-social-count hidden></i>':tab==='friends'?'<i data-social-friend-count hidden></i>':''}</button>`).join('')}</section>
       ${!configured?`<div class="setup-notice"><strong>⚙️ Kurulum gerekli</strong><span>Canlı oyun için <code>supabase.sql</code> dosyasını çalıştırıp <code>config.js</code> içine Supabase URL ve publishable/anon anahtarını ekle. Bu sırada tasarımı önizleyebilirsin.</span></div>`:''}
       
-      <div class="h344-help"><button type="button" data-action="rules">${uiIcon('rules')} Oyun kuralları</button><button type="button" data-action="preview">Örnek oyun masasını gör ${uiIcon('arrow')}</button></div>
+      <div class="h344-help"><button type="button" data-action="n-news">V3.6.0 · Yenilikler ${uiIcon('arrow')}</button><button type="button" data-action="rules">${uiIcon('rules')} Oyun kuralları</button><button type="button" data-action="preview">Örnek oyun masasını gör ${uiIcon('arrow')}</button></div>
       <nav class="h344-bottom" aria-label="Ana menü">${[['home','Ana sayfa'],['friends','Arkadaşlar'],['groups','Gruplar'],['history','Kariyer'],['profile','Profil']].map(([k,t])=>`<button type="button" data-action="${k==='home'?'home':'social'}" data-tab="${k}" ${k==='home'?'aria-current="page"':''}>${uiIcon(k)}<span>${t}</span></button>`).join('')}</nav>
     </main>`;
   }
@@ -262,10 +262,10 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
     </div><div class="waiting-players"><div class="waiting-heading"><h2>Masadaki oyuncular</h2><span>${n} / 4</span></div>
       <div class="waiting-grid">${Array.from({length:4},(_,i)=>{
         const p=r.players[i];
-        return `<div class="waiting-slot ${p?'occupied':''}">${p?playerAvatar(p.name):'<span class="empty-avatar">+</span>'}
-          <strong>${p?escapeHTML(p.name):'Oyuncu bekleniyor'}</strong><small>${p?(p.bot?'🤖 '+(p.difficulty==='hard'?'Zor':p.difficulty==='easy'?'Kolay':'Normal')+' Bot':p.id===r.host_id?'♛ Oda Sahibi':'✓ Hazır'):'Boş koltuk'}</small></div>`;
+        return `<div class="waiting-slot ${p?'occupied':''}">${p?playerAvatar(p.name,'',p.bot):'<span class="empty-avatar">+</span>'}
+          <strong>${p?escapeHTML(p.name):'Oyuncu bekleniyor'}</strong><small>${p?(p.bot?'🤖 '+(p.difficulty==='hard'?'Zor':p.difficulty==='easy'?'Kolay':'Normal')+' Bot':p.id===r.host_id?'♛ Oda Sahibi':'✓ Hazır'):'Boş koltuk'}</small>${p&&p.id!==r.my_id?`<button class="n360-swap" data-seat-target="${i}">Yer değiştir</button>`:''}</div>`;
       }).join('')}</div>
-      <section class="round-settings" aria-label="Maçın el sayısı">
+      <div id="n360-swap-requests"></div><section class="round-settings" aria-label="Maçın el sayısı">
         <div class="round-settings-title"><span>🏆 MAÇ AYARLARI</span><strong>${roundTotal(r)} EL</strong></div>
         <p>Kaç el oynayacağınızı seçin. Her el sonunda puanlar toplanır; en az puanı alan maçı kazanır.</p>
         ${isHost()?`<div class="round-presets">${[3,5,10,20].map(n=>`<button type="button" data-rounds="${n}" class="round-preset ${roundTotal(r)===n?'active':''}" ${app.busy?'disabled':''}>${n} El</button>`).join('')}</div>
@@ -325,8 +325,8 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
             <div class="pile-group"><button ${ownTurn&&!app.preview&&canDraw()&&!app.busy?'data-action="draw"':''} class="deck-stack ${ownTurn&&canDraw()?'pile-ready':''}" type="button" title="Kart çek" ${ownTurn&&!app.preview&&canDraw()&&!app.busy?'':'disabled'}><span class="back-pattern">♠</span></button><span class="pile-label">DESTE · <b>${r.deck_count}</b></span></div>
             <div class="played-group main-played-card"><span class="current-card-title">AKTİF KART</span>${top?cardHTML(top):''}<span class="pile-label">${top?escapeHTML(cardName(top)):'YERDEKİ KART'}</span>${dynamicSuit?`<div class="chosen-suit ${suit(r.active_suit).color}">SEÇİLEN: ${suit(r.active_suit).symbol} ${suit(r.active_suit).name}</div>`:''}</div>
           </div>
-          ${penalty?`<div class="penalty-chip">+${Number(r.penalty)} KART CEZASI</div>`:''}
-          <div data-voice-player="${escapeHTML(r.my_id)}" class="my-seat-info ${ownTurn?'my-seat-active':''}">${playerAvatar(mine.name)}<span><strong>${escapeHTML(mine.name)} ${mine.name==='Sen'?'':'<span>(Sen)</span>'}</strong><small>${r.hand.length} kart</small></span><i>${ownTurn?'● SIRA SENDE':''}</i></div>
+          ${penalty?`<div class="penalty-chip n360-penalty" data-level="${Math.min(4,Math.ceil(Number(r.penalty)/3))}">+${Number(r.penalty)} KART CEZASI</div>`:''}
+          <div data-voice-player="${escapeHTML(r.my_id)}" class="my-seat-info ${ownTurn?'my-seat-active':''}">${playerAvatar(mine.name)}<span><strong>${escapeHTML(mine.name)} ${mine.name==='Sen'?'':'<span>(Sen)</span>'}</strong><small>${r.hand.length} kart ${r.hand.length===1?'<em class="last-card-alert">SON KART!</em>':''}</small></span><i>${ownTurn?'● SIRA SENDE':''}</i></div>
         </div></div>
         <div class="compact-turn ${ownTurn?'is-your-turn':''}" role="status"><strong>${waitingText}</strong><span>${hint}</span></div>
         <div class="hand-zone"><div class="hand-heading"><span>ELİNDEKİ KARTLAR <b>${r.hand.length}</b></span><small>${ownTurn?`Oynanabilir: ${options.filter(c=>c.legal).length}`:'Sıranı bekle'}</small></div>
@@ -483,6 +483,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
       for(const [id,value,auto] of homeDraft.fields){const el=root.querySelector('#'+id);if(el&&value!==undefined){el.value=value;if(auto!==undefined)el.dataset.autoname=auto;}}
     }
     window.P7Social?.updateHome?.();
+    window.P7Next?.sync(app.room&&!app.preview?{code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status}:null);
     window.P7Voice?.syncRoom(app.screen==='room' && app.room && !app.preview ? {code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status} : null);
     window.P7TableChat?.syncRoom(app.screen==='room' && app.room && !app.preview ? {code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status} : null);
     if(entering){
@@ -501,7 +502,8 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
 
   async function rpc(name,args){
     if(!client) throw new Error('Önce Supabase kurulumunu tamamla (README.md).');
-    const {data,error}=await client.rpc(name,args);
+    const started=performance.now(); const {data,error}=await client.rpc(name,args);
+    if(name==='p7_get_room')window.P7Next?.network(!error,Math.round(performance.now()-started));
     if(error) throw new Error(errorMessage(error));
     return data;
   }
@@ -537,8 +539,9 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
   async function refresh(){
     if(refreshBusy||app.busy||!app.code||!app.token||app.preview)return;
     refreshBusy=true;
-    try{updateRoom(await rpc('p7_get_room',{p_code:app.code,p_token:app.token}));}
-    catch(e){if(/bulunamadı|erişim iznin/i.test(e.message)) {cleanupConnection();resetRoom();showToast(e.message,true);}}
+    const code=app.code,token=app.token;
+    try{const data=await rpc('p7_get_room',{p_code:code,p_token:token});if(app.code===code&&app.token===token)updateRoom(data);}
+    catch(e){if(app.code!==code||app.token!==token)return;if(/bulunamadı|erişim iznin|erişim yok|oyuncu bulunamadı/i.test(e.message)) {localStorage.removeItem(storageFor(code));if(localStorage.getItem('p7_last_room')===code)localStorage.removeItem('p7_last_room');cleanupConnection();resetRoom();showToast(e.message,true);}else window.P7Next?.network(false);}
     finally{refreshBusy=false;}
   }
   function cleanupConnection(){
@@ -687,6 +690,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
     }
   });
   root.addEventListener('click',(e)=>{
+    const seatButton=e.target.closest('[data-seat-target]');if(seatButton){e.preventDefault();if(app.room?.status==='lobby')busyTask(async()=>{const result=await rpc('p7n_seat',{p_code:app.code,p_token:app.token,p_target:Number(seatButton.dataset.seatTarget)});updateRoom(await rpc('p7_get_room',{p_code:app.code,p_token:app.token}));await announce();showToast(result==='swapped'?'Koltuk değiştirildi.':'Koltuk değişimi isteği gönderildi.');});return;}
     const roundsButton=e.target.closest('[data-rounds]');
     if(roundsButton){e.preventDefault();if(isHost()&&app.room?.status==='lobby')setRounds(Number(roundsButton.dataset.rounds));return;}
     const suitButton=e.target.closest('[data-suit]');
@@ -703,6 +707,8 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
     if(action==='close-modal' && e.target!==el && el.classList.contains('modal-backdrop'))return;
     e.preventDefault();
     if(action==='close-extra'&&e.target!==el&&el.classList.contains('modal-backdrop'))return;
+    if(action==='n-notes'){window.P7Next?.open('notes');return;}
+    if(action==='n-news'){window.P7Next?.open('news');return;}
     if(action==='social'){window.P7Social?.open(el.dataset.tab||(app.room?'friends':'profile'));return;}
     if(action==='settings'){app.panel='settings';render();}
     if(action==='show-moves'){app.panel='moves';render();}
@@ -744,7 +750,9 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
       if(confirm('Odadan ayrılmak istiyor musun?'))leave();
     }
   });
+  let bootBusy=false,retryBoot=null;
   async function boot(){
+    if(bootBusy||app.room||app.busy)return;bootBusy=true;clearTimeout(retryBoot);
     render();
     const candidate=new URLSearchParams(location.search).get('oda') || localStorage.getItem('p7_last_room');
     if(configured&&candidate&&/^\d{6}$/.test(candidate)){
@@ -752,12 +760,15 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
       if(token){
         app.screen='loading';render();
         try{const data=await rpc('p7_get_room',{p_code:candidate,p_token:token});roomEntered(data,token);}
-        catch(_){localStorage.removeItem(storageFor(candidate));localStorage.removeItem('p7_last_room');resetRoom();app.joinCode=candidate;render();}
+        catch(e){if(/bulunamadı|erişim iznin|erişim yok|oyuncu bulunamadı/i.test(e.message)){localStorage.removeItem(storageFor(candidate));if(localStorage.getItem('p7_last_room')===candidate)localStorage.removeItem('p7_last_room');resetRoom();app.joinCode=candidate;render();}else{window.P7Next?.network(false);retryBoot=setTimeout(boot,4500);}}
       }
     }
+    bootBusy=false;
   }
-  window.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-  window.P7Game={context:()=>app.room&&!app.preview?{code:app.code,status:app.room.status,host:isHost()}: {},create:async name=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await create(name);},join:async(name,code)=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await join(name,code);}};
+  window.addEventListener('online',()=>{if(app.room)refresh();else if(app.screen==='loading')boot();});
+  window.addEventListener('visibilitychange',()=>{if(!document.hidden){if(app.room)refresh();else if(app.screen==='loading')boot();}});
+  window.P7Game={seatReply:async(id,accept)=>{await rpc('p7n_seat_reply',{p_code:app.code,p_token:app.token,p_from:id,p_accept:accept});await refresh();await announce();},context:()=>app.room&&!app.preview?{code:app.code,status:app.room.status,host:isHost()}: {},create:async name=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await create(name);},join:async(name,code)=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await join(name,code);}};
+  window.P7Next?.init(client);
   window.P7Voice?.init(client);
   window.P7TableChat?.init(client);
   boot();
