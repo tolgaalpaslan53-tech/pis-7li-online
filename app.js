@@ -217,6 +217,7 @@
         <span class="brand-icon">♠</span><span class="brand-words">Pis <em>7'li</em><small>ONLINE</small></span>
       </a>
       <div class="topbar-right">
+        <button class="topbar-button" data-action="social">👤 <span class="desktop-only">Sosyal</span></button>
         ${app.room&&!app.preview?`<span class="connected-pill"><i></i>${escapeHTML(app.connection==='SUBSCRIBED'?'CANLI BAĞLANTI':'ONLINE OYUN')}</span>`:''}
         <button class="topbar-button" data-action="sound" title="Sesi aç/kapat">${app.sound?'♫':'♪'}<span class="desktop-only"> Ses ${app.sound?'Açık':'Kapalı'}</span></button>
         <button class="topbar-button" data-action="rules">ⓘ <span class="desktop-only">Kurallar</span></button>
@@ -235,7 +236,7 @@
           <div class="feature-row"><span>♠ 4 Kişiye Kadar</span><span>⌁ Canlı Oyun</span><span>◇ Ücretsiz</span></div>
         </div>${decorCards()}
       </section>
-      <section class="entry-grid">
+      <div class="social-home"><button data-action="social" class="secondary-btn">♠ Profil · Arkadaşlar · Gruplar</button></div><section class="entry-grid">
         <form id="create-form" class="entry-card main-entry">
           <div class="entry-head"><span class="round-icon">✦</span><div><h2>Yeni Oda Oluştur</h2><p>Masayı kur, arkadaşlarını davet et</p></div></div>
           <label for="create-name">Oyuncu adın</label><input id="create-name" name="name" maxlength="20" minlength="2" autocomplete="nickname" placeholder="Örn. Tolga" value="${escapeHTML(app.name)}" required />
@@ -250,14 +251,14 @@
       </section>
       ${!configured?`<div class="setup-notice"><strong>⚙️ Kurulum gerekli</strong><span>Canlı oyun için <code>supabase.sql</code> dosyasını çalıştırıp <code>config.js</code> içine Supabase URL ve publishable/anon anahtarını ekle. Bu sırada tasarımı önizleyebilirsin.</span></div>`:''}
       <div class="preview-line"><button type="button" class="link-button" data-action="preview">Örnek oyun masasını gör <span>↗</span></button></div>
-      <p class="home-footer">Kayıt gerekmez · Sadece oda koduyla giriş · GitHub Pages + Supabase</p>
+      <p class="home-footer">Misafir olarak oyna veya sosyal hesabınla bağlan · GitHub Pages + Supabase</p>
     </main>`;
   }
   function waiting(){
     const r=app.room, n=r.players.length;
     return `${header()}<main class="waiting-wrap"><div class="waiting-banner"><span class="eyebrow">✦ ÖZEL ODA HAZIR</span><h1>ARKADAŞLARINI DAVET ET</h1><p>En az 2 kişi olunca oda sahibi oyunu başlatabilir.</p>
       <div class="room-code-card"><span>ODA KODU</span><strong>${r.code}</strong><button data-action="copy-code" title="Kodu kopyala">⧉ Kopyala</button></div>
-      <button class="share-link" data-action="share-room">↗ Davet bağlantısını paylaş</button>
+      <button class="share-link" data-action="share-room">↗ Davet bağlantısını paylaş</button><button class="secondary-btn" data-action="social">Arkadaşlarını davet et</button>
     </div><div class="waiting-players"><div class="waiting-heading"><h2>Masadaki oyuncular</h2><span>${n} / 4</span></div>
       <div class="waiting-grid">${Array.from({length:4},(_,i)=>{
         const p=r.players[i];
@@ -378,7 +379,7 @@
     const r=app.room; if(!r||!app.panel)return '';
     let title='',content='';
     if(app.panel==='settings'){
-      title='Masa ayarları';content=`<div class="settings-list">${[['sound','Ses',app.sound],['vibration','Titreşim (desteklenen cihazlarda)',app.vibration],['animation','Animasyonlar',app.animation]].map(([key,label,on])=>`<button data-action="${key}" role="switch" aria-checked="${on}"><span>${label}</span><b>${on?'Açık':'Kapalı'}</b></button>`).join('')}</div><p>iPhone Safari titreşimi desteklemeyebilir.</p><button class="secondary-btn" data-action="share-room">Davet bağlantısını paylaş</button>`;
+      title='Masa ayarları';content=`<div class="settings-list">${[['sound','Ses',app.sound],['vibration','Titreşim (desteklenen cihazlarda)',app.vibration],['animation','Animasyonlar',app.animation]].map(([key,label,on])=>`<button data-action="${key}" role="switch" aria-checked="${on}"><span>${label}</span><b>${on?'Açık':'Kapalı'}</b></button>`).join('')}</div><p>iPhone Safari titreşimi desteklemeyebilir.</p><button class="secondary-btn" data-action="share-room">Davet bağlantısını paylaş</button><button class="secondary-btn" data-action="social">Profil ve Arkadaşlar</button>`;
     }else if(app.panel==='moves'){
       title='Hamle geçmişi';const rows=Array.isArray(r.move_log)?[...r.move_log].reverse().map(m=>m.text):app.moves.map(m=>m.text);
       content=`<p>${Array.isArray(r.move_log)?'Sunucudaki son hamleler':'Bu cihazın gördüğü son hamleler'}</p><div class="moves-list">${(rows.length?rows:[r.last_action||'Henüz hamle yok.']).map(x=>`<p>${escapeHTML(x)}</p>`).join('')}</div>`;
@@ -569,12 +570,14 @@
     if(!configured) throw new Error('Canlı oyun için önce Supabase ayarlarını tamamla.');
     const token=randomToken();
     const data=await rpc('p7_create_room',{p_name:name,p_token:token});
+    try{await window.P7Social?.link(data.code,token);}catch(e){showToast('Profil bağlanamadı: '+e.message,true);}
     localStorage.setItem('p7_name',name);app.name=name;roomEntered(data,token);showToast('Oda açıldı! Kodu arkadaşlarına gönder.');
   }
   async function join(name,code){
     if(!configured) throw new Error('Canlı oyun için önce Supabase ayarlarını tamamla.');
     const token=localStorage.getItem(storageFor(code))||randomToken();
     const data=await rpc('p7_join_room',{p_code:code,p_name:name,p_token:token});
+    try{await window.P7Social?.link(data.code,token);}catch(e){showToast('Profil bağlanamadı: '+e.message,true);}
     localStorage.setItem('p7_name',name);app.name=name;roomEntered(data,token);showToast('Odaya katıldın!');
     await announce();
   }
@@ -684,6 +687,7 @@
     if(action==='close-modal' && e.target!==el && el.classList.contains('modal-backdrop'))return;
     e.preventDefault();
     if(action==='close-extra'&&e.target!==el&&el.classList.contains('modal-backdrop'))return;
+    if(action==='social'){window.P7Social?.open(app.room?'friends':'profile');return;}
     if(action==='settings'){app.panel='settings';render();}
     if(action==='show-moves'){app.panel='moves';render();}
     if(action==='show-stats'){app.panel='stats';render();}
@@ -737,5 +741,6 @@
     }
   }
   window.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+  window.P7Game={context:()=>app.room&&!app.preview?{code:app.code,status:app.room.status,host:isHost()}: {},create:async name=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await create(name);},join:async(name,code)=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await join(name,code);}};
   boot();
 })();
