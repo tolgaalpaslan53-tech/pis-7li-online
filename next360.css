@@ -69,3 +69,15 @@
 }
 :is(button[data-n-do="close"],button[data-s="close"].s-icon,.modal-title button[data-action="close-extra"],.modal-title button[data-action="close-modal"],.modal-title button[data-action="cancel-suit"],button[data-voice-close],button[data-chat-close])::before{transform:translate(-50%,-50%) rotate(45deg)!important;}
 :is(button[data-n-do="close"],button[data-s="close"].s-icon,.modal-title button[data-action="close-extra"],.modal-title button[data-action="close-modal"],.modal-title button[data-action="cancel-suit"],button[data-voice-close],button[data-chat-close])::after{transform:translate(-50%,-50%) rotate(-45deg)!important;}
+
+/* V3.6.3 — notification swipe to delete */
+.n363-swipe{position:relative;overflow:hidden;isolation:isolate;border-radius:14px;background:#a6273b;touch-action:pan-y;min-width:0;--swipe-x:0px;}
+.n363-swipe .n360-note{position:relative;z-index:1;transform:translateX(var(--swipe-x));transition:transform .2s ease;min-height:84px;touch-action:pan-y;user-select:none;-webkit-user-select:none;}
+.n363-swipe.revealed{--swipe-x:-88px;}
+.n363-swipe.dragging .n360-note{transition:none;}
+.n363-swipe .n363-delete{position:absolute;inset:0 0 0 auto;width:88px;border:0;border-radius:0;background:#a6273b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px;font-size:13px;}
+.n363-delete svg{width:23px;height:23px;flex:none;}
+.n363-swipe.deleting .n360-note{transform:translateX(-105%);pointer-events:none;}
+.n363-swipe .n360-note>div{min-width:0;overflow-wrap:anywhere;}
+.n363-hint{font-size:11px;}
+@media(prefers-reduced-motion:reduce){.n363-swipe .n360-note{transition:none;}}
