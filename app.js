@@ -484,6 +484,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
     }
     window.P7Social?.updateHome?.();
     window.P7Next?.sync(app.room&&!app.preview?{code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status}:null);
+    window.P7Fun?.sync(app.screen==='room'&&app.room&&!app.preview?{code:app.code,token:app.token,id:app.room.my_id,status:app.room.status}:null);
     window.P7Voice?.syncRoom(app.screen==='room' && app.room && !app.preview ? {code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status} : null);
     window.P7TableChat?.syncRoom(app.screen==='room' && app.room && !app.preview ? {code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status} : null);
     if(entering){
@@ -534,7 +535,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
     if (!(data.hand||[]).some(c=>c.id===app.selected)) app.selected=null;
     if (!wasMyTurn && myTurn() && oldStatus==='playing'){beep();vibrate(35);}
     if(data.status==='finished'&&oldStatus==='playing'){app.panel=null;app.rulesOpen=false;app.suitPicker=false;if(data.winner_id===data.my_id)vibrate([50,40,80]);}
-    render();animateChange(previous,data,old);scheduleBot();
+    render();window.P7Fun?.snapshot(previous,data);animateChange(previous,data,old);scheduleBot();
   }
   async function refresh(){
     if(refreshBusy||app.busy||!app.code||!app.token||app.preview)return;
@@ -769,6 +770,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
   window.addEventListener('visibilitychange',()=>{if(!document.hidden){if(app.room)refresh();else if(app.screen==='loading')boot();}});
   window.P7Game={seatReply:async(id,accept)=>{await rpc('p7n_seat_reply',{p_code:app.code,p_token:app.token,p_from:id,p_accept:accept});await refresh();await announce();},context:()=>app.room&&!app.preview?{code:app.code,status:app.room.status,host:isHost()}: {},create:async name=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await create(name);},join:async(name,code)=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await join(name,code);}};
   window.P7Next?.init(client);
+  window.P7Fun?.init(client);
   window.P7Voice?.init(client);
   window.P7TableChat?.init(client);
   boot();
