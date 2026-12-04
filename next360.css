@@ -81,3 +81,12 @@
 .n363-swipe .n360-note>div{min-width:0;overflow-wrap:anywhere;}
 .n363-hint{font-size:11px;}
 @media(prefers-reduced-motion:reduce){.n363-swipe .n360-note{transition:none;}}
+
+/* V3.6.4: a scrollable flex column must never compress notification rows. */
+.n360-sheet{min-height:0;overflow:hidden;}
+.n360-sheet>header,.n360-sheet>.n360-handle{flex-shrink:0;}
+.n360-sheet>.n360-content{min-height:0;flex:0 1 auto;overflow-y:auto;overflow-x:hidden;}
+.n360-content>.n363-swipe{flex:0 0 auto;min-height:84px;width:100%;box-sizing:border-box;}
+.n360-content>.n363-swipe>.n360-note{width:100%;box-sizing:border-box;height:auto;min-height:84px;}
+.n360-content>.n360-section-head,.n360-content>.n360-note-settings,.n360-content>.n363-hint,.n360-content>.n360-message{flex-shrink:0;}
+.n363-swipe>button.n363-delete{background:#a6273b;color:#fff;}

@@ -70,7 +70,7 @@ function endNoteGesture(e,cancel=false){const g=noteGesture;if(!g||g.id!==e.poin
   revealNote(cancel?(g.base?id:null):g.dx<-44?id:null);
 }
 panel.addEventListener('pointerup',e=>endNoteGesture(e));panel.addEventListener('pointercancel',e=>endNoteGesture(e,true));
-panel.addEventListener('lostpointercapture',e=>endNoteGesture(e,true));
+panel.addEventListener('lostpointercapture',e=>{if(noteGesture && e.target===noteGesture.row)endNoteGesture(e,true);});
 panel.addEventListener('pointerleave',e=>{if(noteGesture&&!noteGesture.active)endNoteGesture(e,true);});
 panel.addEventListener('click',e=>{if(Date.now()<suppressClickUntil&&e.target.closest('.n363-swipe')){e.preventDefault();e.stopImmediatePropagation();return;}const b=e.target.closest('[data-n-delete]');if(b){e.preventDefault();e.stopImmediatePropagation();deleteNote(b.dataset.nDelete);}else if(revealedNote&&!e.target.closest('.n363-swipe.revealed'))revealNote(null);},true);
 panel.addEventListener('focusin',e=>{const b=e.target.closest('[data-n-delete]');if(b)revealNote(b.dataset.nDelete);});
