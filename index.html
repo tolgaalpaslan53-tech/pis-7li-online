@@ -3,38 +3,81 @@
 <head>
   <meta charset="utf-8" />
 <script>
-/* Temporary startup diagnostics: timings only, no credentials, no network logging. */
+/* P7 3.8.8-D: passive timings; never stores URLs, tokens, request/response bodies or personal data. */
 (function(){
- const marks={}, errors=[], now=()=>Math.round(performance.now());
- marks.head=now();
+ 'use strict';
+ const marks=Object.create(null), errors=[], calls=[], now=()=>performance.now();
+ const mark=k=>{if(marks[k]===undefined)marks[k]=now();};mark('head');
  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
- const mark=(k)=>{if(marks[k]===undefined)marks[k]=now();};
- addEventListener('error',e=>{if(errors.length<12){const el=e.target;const src=el&& (el.src||el.href);errors.push(src?'Dosya yüklenemedi: '+file(src):'JavaScript hatası');}},true);
+ const nativeFetch=window.fetch;
+ const cfg=()=>window.P7_CONFIG||{};
+ function origin(){try{return new URL(cfg().SUPABASE_URL).origin;}catch(_){return null;}}
+ function category(input){try{
+   const u=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);
+   if(u.origin!==origin())return null;
+   const p=u.pathname;
+   if(p==='/auth/v1/user')return 'Oturum / kullanıcı doğrulama';
+   if(p==='/auth/v1/token')return 'Oturum / token';
+   if(p==='/auth/v1/signup')return 'Oturum / kayıt';
+   if(p.startsWith('/auth/v1/'))return 'Diğer kimlik doğrulama';
+   const m=p.match(/^\/rest\/v1\/rpc\/(p7[a-z0-9_]{1,60})$/i);
+   if(m){const n=m[1];const labels={p7s_me:'Profil / oturum',p7s_dashboard:'Ana panel / arkadaşlar ve davetler',p7n_social:'Profil görünümü / sosyal bilgiler',p7_get_room:'Mevcut oyun odası',p7n_room:'Oyun odası bilgileri'};return (labels[n]||(/room|lobby/.test(n)?'Oda işlemi':'Oyun / sosyal RPC'))+' ['+n+']';}
+   if(p.startsWith('/rest/v1/'))return 'Veritabanı REST';
+   if(p.startsWith('/functions/v1/'))return 'Sunucu fonksiyonu';
+   return null;
+ }catch(_){return null;}}
+ if(typeof nativeFetch==='function')window.fetch=function(input,init){
+   const label=category(input);if(!label||calls.length>=80)return nativeFetch.apply(this,arguments);
+   const c={label,start:now()};calls.push(c);
+   try{return nativeFetch.apply(this,arguments).then(r=>{c.end=now();c.status=r.status;return r;},e=>{c.end=now();c.failure=e?.name==='AbortError'?'İptal / zaman aşımı':'Ağ hatası';throw e;});}
+   catch(e){c.end=now();c.failure='İstek başlatılamadı';throw e;}
+ };
  function file(s){try{return new URL(s,location.href).pathname.split('/').pop()||'index.html';}catch(_){return 'dosya';}}
+ addEventListener('error',e=>{if(errors.length<12){const el=e.target,src=el&&(el.src||el.href);let label='JavaScript hatası';if(src){label='Bir kaynak yüklenemedi';try{const u=new URL(src,location.href);if(u.origin===location.origin&&/\.(js|css)$/.test(u.pathname))label='Dosya yüklenemedi: '+file(src);}catch(_){}}errors.push(label);}},true);
+ addEventListener('unhandledrejection',()=>{if(errors.length<12)errors.push('İşlenmeyen asenkron hata');});
  addEventListener('DOMContentLoaded',()=>mark('dom'));
- addEventListener('load',()=>mark('load'));
- window.P7StartupDiag={mark,attach(){
-  mark('body');const root=document.getElementById('app');
-  const inspect=()=>{if(!root.querySelector('.startup'))mark('render');if(root.querySelector('.home344'))mark('home');};
-  new MutationObserver(inspect).observe(root,{childList:true,subtree:true});inspect();
-  try{requestAnimationFrame(()=>requestAnimationFrame(()=>mark('frame')));}catch(_){}
-  const b=document.createElement('button');b.type='button';b.textContent='Bağlantı testi • 3.8.7';b.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);right:12px;z-index:2147483646;background:#f0d28c;color:#151515;border:1px solid #222;border-radius:8px;padding:8px 10px;font:600 12px system-ui;box-shadow:0 2px 8px #0006';
-  b.addEventListener('click',show);document.body.append(b);
-  function show(){
-    const nav=performance.getEntriesByType('navigation')[0];const sec=x=>Number.isFinite(x)?(x/1000).toFixed(2)+' sn':'ölçülmedi';
-    const lines=['PİS 7’Lİ AÇILIŞ TEŞHİSİ • 3.8.7-D','Mod: '+(standalone?'Ana ekran / PWA':'Safari / tarayıcı'),'Service Worker: '+(navigator.serviceWorker?.controller?'aktif kontrol':'kontrol yok'),'','HTML ilk bayt: '+sec(nav?.responseStart),'HTML başlığı: '+sec(marks.head),'HTML gövdesi: '+sec(marks.body),'İlk çizim fırsatı: '+sec(marks.frame),'İlk oyun arayüzü: '+sec(marks.render),'Ana menü: '+sec(marks.home),'DOMContentLoaded: '+sec(marks.dom),'Tam yükleme: '+sec(marks.load),'','AÇILIŞ DOSYALARI (başlangıç / bitiş / süre)'];
-    const cfg=window.P7_CONFIG;
-    const urlOk=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg?.SUPABASE_URL||'');
-    const keyOk=typeof cfg?.SUPABASE_KEY==='string'&&cfg.SUPABASE_KEY.length>35&&!/BURAYA|PROJE|SECRET|SERVICE_ROLE/i.test(cfg.SUPABASE_KEY);
-    const libOk=typeof window.supabase?.createClient==='function';
-    lines.push('', 'BAĞLANTI KONTROLÜ', 'config.js yapılandırması: '+(cfg?'Var':'YOK'), 'Supabase adres biçimi: '+(urlOk?'Uygun':'Eksik veya hatalı'), 'Anahtar biçimi: '+(keyOk?'Uygun':'Eksik veya hatalı'), 'Supabase kütüphanesi: '+(libOk?'Hazır':'YÜKLENMEDİ'), 'Not: Bu kontroller ağ bağlantısını veya anahtarın sunucuda geçerli olduğunu doğrulamaz. Adres ve anahtar gösterilmez.');
-    const assets=performance.getEntriesByType('resource').filter(r=>{try{const u=new URL(r.name);return (u.origin===location.origin&&/\.(js|css)$/.test(u.pathname))||u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('supabase-js');}catch(_){return false;}}).sort((a,b)=>b.responseEnd-a.responseEnd);
-    assets.slice(0,35).forEach(r=>lines.push(file(r.name)+' '+sec(r.startTime)+' / '+sec(r.responseEnd)+' / '+sec(r.duration)));
-    if(errors.length)lines.push('','Hatalar: '+errors.join('; '));
-    lines.push('','Not: iOS, sayfa başlamadan önceki işletim sistemi gecikmesini doğrudan ölçemez.');
-    let panel=document.getElementById('p7-startup-diag');if(panel)panel.remove();panel=document.createElement('div');panel.id='p7-startup-diag';panel.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#101114;color:white;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(env(safe-area-inset-bottom,0px) + 12px);overflow:auto;font:13px system-ui;box-sizing:border-box';
-    const close=document.createElement('button');close.type='button';close.textContent='Kapat';close.onclick=()=>panel.remove();const copy=document.createElement('button');copy.type='button';copy.textContent='Raporu kopyala';copy.style.marginLeft='8px';copy.onclick=async()=>{try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='Kopyalandı';}catch(_){copy.textContent='Ekran görüntüsü al';}};const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace;user-select:text';pre.textContent=lines.join('\n');panel.append(close,copy,pre);document.body.append(panel);
-  }
+ addEventListener('load',()=>{mark('load');});
+ let health=null, healthBusy=false, panel=null, pre=null, test=null, timer=null;
+ function publicKey(k){if(typeof k!=='string')return false;if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(k))return true;try{const part=k.split('.')[1];if(!part)return false;const json=atob(part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'='));return JSON.parse(json).role==='anon';}catch(_){return false;}}
+ function validUrl(){return /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg().SUPABASE_URL||'');}
+ async function check(){
+   if(healthBusy)return;
+   if(!validUrl()||!publicKey(cfg().SUPABASE_KEY)){health={result:'Atlandı: geçerli adres veya açık anon/publishable anahtar yok'};update();return;}
+   healthBusy=true;health={result:'Bekleniyor'};const start=now(),ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),8000);update();
+   try{const r=await nativeFetch.call(window,origin()+'/auth/v1/health',{method:'GET',headers:{apikey:cfg().SUPABASE_KEY},cache:'no-store',credentials:'omit',redirect:'error',signal:ctrl.signal});health={result:'HTTP '+r.status+(r.ok?' — sağlık uç noktası yanıt verdi':' — başarısız yanıt'),duration:now()-start};}
+   catch(e){health={result:e?.name==='AbortError'?'8 sn zaman aşımı':'Ağ / CORS / bağlantı hatası',duration:now()-start};}
+   finally{clearTimeout(t);healthBusy=false;update();}
+ }
+ const sec=x=>Number.isFinite(x)?(x/1000).toFixed(2)+' sn':'ölçülmedi';
+ function report(){
+   const nav=performance.getEntriesByType('navigation')[0];
+   const lines=['PİS 7’Lİ AÇILIŞ TEŞHİSİ • 3.8.8-D','Mod: '+(standalone?'Ana ekran / PWA':'Safari / tarayıcı'),'Service Worker: '+(navigator.serviceWorker?.controller?'aktif kontrol':'kontrol yok'),'Ağ durumu (tarayıcı): '+(navigator.onLine?'çevrim içi':'çevrim dışı'),'Gezinme türü: '+(nav?.type||'bilinmiyor'),'','HTML ilk bayt: '+sec(nav?.responseStart),'HTML başlığı: '+sec(marks.head),'HTML gövdesi: '+sec(marks.body),'İlk çizim fırsatı: '+sec(marks.frame),'İlk oyun arayüzü: '+sec(marks.render),'Ana menü: '+sec(marks.home),'DOMContentLoaded: '+sec(marks.dom),'Tam yükleme: '+sec(marks.load),'Kişiselleştirilmiş karşılama (varsa): '+sec(marks.greeting),''];
+   const paint=performance.getEntriesByName('first-contentful-paint')[0];if(paint)lines.push('İlk içerik çizimi (FCP): '+sec(paint.startTime));
+   lines.push('BAĞLANTI KONTROLÜ','config.js: '+(window.P7_CONFIG?'Var':'YOK'),'Supabase adres biçimi: '+(validUrl()?'Uygun':'Eksik / hatalı'),'Açık anahtar biçimi: '+(publicKey(cfg().SUPABASE_KEY)?'Uygun':'Tanınmadı'),'Supabase kütüphanesi: '+(typeof window.supabase?.createClient==='function'?'Hazır':'YÜKLENMEDİ'),'Manuel sunucu sağlık testi: '+(health?health.result+(Number.isFinite(health.duration)?' / '+sec(health.duration):''):'Henüz çalıştırılmadı'),'');
+   lines.push('GERÇEK SUPABASE İSTEKLERİ (ilk 80; başlangıç / yanıt / süre / durum)');
+   if(!calls.length)lines.push('Henüz gözlenen istek yok (oturum yerelden açılmış olabilir).');
+   calls.forEach(c=>lines.push(c.label+' | '+sec(c.start)+' / '+sec(c.end)+' / '+sec(c.end-c.start)+' | '+(c.failure||(c.status!==undefined?'HTTP '+c.status:'Bekliyor'))));
+   lines.push('','İLK İSTEK ÖZETİ (ağ yanıtı, verinin ekrana işlenmesi değil)');
+   const groups=[['Oturum',c=>/^(Oturum|Profil \/ oturum)/.test(c.label)],['Profil',c=>/^Profil/.test(c.label)],['Ana panel / davetler',c=>/^Ana panel/.test(c.label)],['Oda',c=>/oda|\bOda/.test(c.label)]];
+   groups.forEach(([n,match])=>{const c=calls.find(match);lines.push(n+': '+(c?sec(c.end-c.start)+(c.failure?' — '+c.failure:c.status!==undefined?' — HTTP '+c.status:' — bekliyor'):'istek görülmedi'));});
+   const assets=performance.getEntriesByType('resource').filter(r=>{try{const u=new URL(r.name);return u.origin===location.origin&&/\.(js|css)$/.test(u.pathname);}catch(_){return false;}}).sort((a,b)=>b.duration-a.duration);
+   lines.push('','AÇILIŞ DOSYALARI (başlangıç / bitiş / süre / aktarım)');assets.slice(0,35).forEach(r=>lines.push(file(r.name)+' '+sec(r.startTime)+' / '+sec(r.responseEnd)+' / '+sec(r.duration)+' / '+(r.transferSize>0?r.transferSize+' B':'0 B (önbellek veya SW olabilir)')));
+   if(errors.length)lines.push('','Hatalar: '+errors.join('; '));
+   lines.push('','Not: Ağ yanıtı HTTP başlıklarına kadardır; HTTP 2xx uygulama başarısını tek başına kanıtlamaz. Sağlık testi DB/RPC yetkilerini doğrulamaz. Oda açılmadıysa oda isteği olmayabilir. Yerel oturum okuması, WebSocket ve iOS simgeye basıldıktan önceki işletim sistemi gecikmesi doğrudan ölçülmez. Soğuk/sıcak açılışı karşılaştırmak için iki ayrı rapor alın. 0 B kesin önbellek kanıtı değildir.');
+   return lines.join('\n');
+ }
+ function update(){if(pre)pre.textContent=report();if(test){test.disabled=healthBusy;test.textContent=healthBusy?'Test ediliyor…':'Sunucuyu test et';}}
+ function show(){if(panel)return;panel=document.createElement('div');panel.id='p7-startup-diag';panel.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#101114;color:white;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(env(safe-area-inset-bottom,0px) + 12px);overflow:auto;font:13px system-ui;box-sizing:border-box';
+   const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='margin:0 8px 8px 0;padding:9px;border-radius:8px';b.onclick=action;return b;};
+   const close=button('Kapat',()=>{clearInterval(timer);panel.remove();panel=pre=test=null;});
+   const copy=button('Raporu kopyala',async()=>{try{await navigator.clipboard.writeText(report());copy.textContent='Kopyalandı';}catch(_){copy.textContent='Metni seçip kopyala';}});
+   test=button('Sunucuyu test et',check);pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace;user-select:text';panel.append(close,copy,test,pre);document.body.append(panel);update();timer=setInterval(update,1000);
+ }
+ window.P7StartupDiag={mark,attach(){mark('body');const root=document.getElementById('app');
+   const inspect=()=>{if(!root.querySelector('.startup')&&root.childElementCount)mark('render');if(root.querySelector('.home344'))mark('home');const h=root.querySelector('.home344-heading h1');if(h&&h.textContent.trim().startsWith('Merhaba,'))mark('greeting');};
+   new MutationObserver(inspect).observe(root,{childList:true,subtree:true,characterData:true});inspect();
+   requestAnimationFrame(()=>requestAnimationFrame(()=>mark('frame')));
+   const b=document.createElement('button');b.type='button';b.textContent='Açılış testi • 3.8.8';b.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);right:12px;z-index:2147483646;background:#f0d28c;color:#151515;border:1px solid #222;border-radius:8px;padding:8px 10px;font:600 12px system-ui;box-shadow:0 2px 8px #0006';b.addEventListener('click',show);document.body.append(b);
  }};
 })();
 </script>
