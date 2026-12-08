@@ -1,5 +1,5 @@
-// V3.8.8: public app shell cache; no API, account data or game RPC caching.
-const CACHE='p7-shell-388';
+// V3.8.9: public app shell cache; no API, account data or game RPC caching.
+const CACHE='p7-shell-389';
 const SCOPE=new URL(self.registration.scope);
 const ROOT=SCOPE.href;
 const OFFLINE=new URL('offline.html',ROOT).href;
