@@ -2,6 +2,37 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8" />
+<script>
+/* Temporary startup diagnostics: timings only, no credentials, no network logging. */
+(function(){
+ const marks={}, errors=[], now=()=>Math.round(performance.now());
+ marks.head=now();
+ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ const mark=(k)=>{if(marks[k]===undefined)marks[k]=now();};
+ addEventListener('error',e=>{if(errors.length<12){const el=e.target;const src=el&& (el.src||el.href);errors.push(src?'Dosya yüklenemedi: '+file(src):'JavaScript hatası');}},true);
+ function file(s){try{return new URL(s,location.href).pathname.split('/').pop()||'index.html';}catch(_){return 'dosya';}}
+ addEventListener('DOMContentLoaded',()=>mark('dom'));
+ addEventListener('load',()=>mark('load'));
+ window.P7StartupDiag={mark,attach(){
+  mark('body');const root=document.getElementById('app');
+  const inspect=()=>{if(!root.querySelector('.startup'))mark('render');if(root.querySelector('.home344'))mark('home');};
+  new MutationObserver(inspect).observe(root,{childList:true,subtree:true});inspect();
+  try{requestAnimationFrame(()=>requestAnimationFrame(()=>mark('frame')));}catch(_){}
+  const b=document.createElement('button');b.type='button';b.textContent='Açılış testi';b.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:6px;z-index:2147483646;background:#f0d28c;color:#151515;border:1px solid #222;border-radius:8px;padding:8px 10px;font:600 12px system-ui;box-shadow:0 2px 8px #0006';
+  b.addEventListener('click',show);document.body.append(b);
+  function show(){
+    const nav=performance.getEntriesByType('navigation')[0];const sec=x=>Number.isFinite(x)?(x/1000).toFixed(2)+' sn':'ölçülmedi';
+    const lines=['PİS 7’Lİ AÇILIŞ TEŞHİSİ • 3.8.5-D','Mod: '+(standalone?'Ana ekran / PWA':'Safari / tarayıcı'),'Service Worker: '+(navigator.serviceWorker?.controller?'aktif kontrol':'kontrol yok'),'','HTML ilk bayt: '+sec(nav?.responseStart),'HTML başlığı: '+sec(marks.head),'HTML gövdesi: '+sec(marks.body),'İlk çizim fırsatı: '+sec(marks.frame),'İlk oyun arayüzü: '+sec(marks.render),'Ana menü: '+sec(marks.home),'DOMContentLoaded: '+sec(marks.dom),'Tam yükleme: '+sec(marks.load),'','AÇILIŞ DOSYALARI (başlangıç / bitiş / süre)'];
+    const assets=performance.getEntriesByType('resource').filter(r=>{try{const u=new URL(r.name);return (u.origin===location.origin&&/\.(js|css)$/.test(u.pathname))||u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('supabase-js');}catch(_){return false;}}).sort((a,b)=>b.responseEnd-a.responseEnd);
+    assets.slice(0,35).forEach(r=>lines.push(file(r.name)+' '+sec(r.startTime)+' / '+sec(r.responseEnd)+' / '+sec(r.duration)));
+    if(errors.length)lines.push('','Hatalar: '+errors.join('; '));
+    lines.push('','Not: iOS, sayfa başlamadan önceki işletim sistemi gecikmesini doğrudan ölçemez.');
+    let panel=document.getElementById('p7-startup-diag');if(panel)panel.remove();panel=document.createElement('div');panel.id='p7-startup-diag';panel.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#101114;color:white;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(env(safe-area-inset-bottom,0px) + 12px);overflow:auto;font:13px system-ui;box-sizing:border-box';
+    const close=document.createElement('button');close.type='button';close.textContent='Kapat';close.onclick=()=>panel.remove();const copy=document.createElement('button');copy.type='button';copy.textContent='Raporu kopyala';copy.style.marginLeft='8px';copy.onclick=async()=>{try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='Kopyalandı';}catch(_){copy.textContent='Ekran görüntüsü al';}};const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace;user-select:text';pre.textContent=lines.join('\n');panel.append(close,copy,pre);document.body.append(panel);
+  }
+ }};
+})();
+</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#101114" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -27,6 +58,7 @@
     <div class="startup">🂡 <span>Pis 7'li Online açılıyor...</span></div>
   </div>
   <div id="toast" class="toast-region" role="status" aria-live="polite"></div>
+  <script>window.P7StartupDiag.attach();</script>
   <script defer src="./config.js?v=2.1.0"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="./push-public.js?v=360"></script>
