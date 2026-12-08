@@ -1,0 +1,31 @@
+name: Supabase kutuphanesini hazirla
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Supabase indir
+        run: |
+          npm pack @supabase/supabase-js@2.112.4 --ignore-scripts
+          tar -xzf supabase-supabase-js-2.112.4.tgz
+          mkdir -p supabase-dosyalari
+          cp package/dist/umd/*.js supabase-dosyalari/
+          mv supabase-dosyalari/supabase.js supabase-dosyalari/supabase-local.js
+          node --check supabase-dosyalari/supabase-local.js
+
+      - name: Dosyalari hazirla
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-dosyalari
+          path: supabase-dosyalari/
