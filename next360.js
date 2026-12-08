@@ -12,7 +12,7 @@ const themes={gold:'Altın',ocean:'Okyanus',violet:'Mor',silver:'Gümüş'};
 const labels={turn:'Sıran geldi',invite:'Oyun daveti',friend:'Arkadaşlık isteği',start:'Oyun başladı',online:'Arkadaş çevrim içi'};
 const panel=document.createElement('div');panel.id='n360-layer';panel.hidden=true;document.body.append(panel);
 const connection=document.createElement('div');connection.id='n360-connection';connection.hidden=true;connection.setAttribute('role','status');connection.innerHTML='<i></i><span><b>Bağlantı yeniden kuruluyor</b><small>Oda bilgilerin korunuyor.</small></span>';document.body.append(connection);
-const splash=document.createElement('div');splash.id='n360-splash';splash.innerHTML='<div class="n360-logo"><i>7</i><b>♠</b></div><strong>PİS 7’Lİ</strong><small>ONLINE CLUB</small><span></span>';document.body.append(splash);setTimeout(()=>splash.remove(),1100);
+// V3.8.3: no fixed splash overlay; startup is handled by index.html.
 const rpc=(n,a={})=>window.P7Social.nextRPC(n,a);
 const rkey=r=>r?`${r.code}:${r.id}`:'';
 function network(ok,ms){networkOk=!!ok;if(ok&&Number.isFinite(ms))latency=ms;connection.hidden=networkOk&&navigator.onLine;}

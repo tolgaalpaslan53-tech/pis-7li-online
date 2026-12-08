@@ -33,7 +33,7 @@
     if(key()!==old||generation!==serial)return;
     if(error){if(error.code==='PGRST202'){disabled=true;current.notice?.('Bağlantı yönetimi SQL kurulumu bulunamadı.');}return;}
     if(data?.removed){clear();current.removed?.();return;}
-    lastData=data;show(data);current.changed?.();
+    lastData=data;show(data); // Existing 3.5 s room polling handles snapshots.
    }catch(_){/* network interruption: server owns timeout */}
    finally{busy=false;if(pending){pending=false;queueMicrotask(pulse);}}
  }
