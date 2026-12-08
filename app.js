@@ -87,26 +87,37 @@
     const positions=others.length===1?['top']:others.length===2?['left','right']:['left','top','right'];
     return others.map((player,index)=>({player,position:positions[index]}));
   }
-  function cardPoints(c){
+  function cardPoints(c, modern=true){
     const rank=String(c?.r||'');
-    if(rank==='A') return 15;
-    if(rank==='7') return 20;
-    if(rank==='J') return 10;
+    if(rank==='A') return modern?1:15;
+    if(rank==='7') return modern?21:20;
+    if(rank==='J') return modern?11:10;
     if(rank==='Q') return 12;
     if(rank==='K') return 13;
     return ['2','3','4','5','6','8','9','10'].includes(rank)?Number(rank):null;
   }
+  function finishHistory(r){
+    return (Array.isArray(r.history)?r.history:[]).find(h=>Number(h.round)===roundNo(r))||{};
+  }
+  function finishMultiplier(r){
+    const h=finishHistory(r), n=Number(h.finish_multiplier ?? r.finish_multiplier);
+    return [1,2,3,4,6,9,12].includes(n)?n:null;
+  }
   function penaltyDetails(r){
     if(r.status!=='finished') return '';
-    const cards=Array.isArray(r.hand)?r.hand:[];
+    const h=finishHistory(r), modern=h.scoring_version==='3.8.0';
+    const detail=modern?h.score_breakdown?.[r.my_id]:null;
+    const cards=Array.isArray(detail?.cards)?detail.cards:Array.isArray(r.hand)?r.hand:[];
     const hasScore=r.last_points?.[r.my_id]!=null && Number.isFinite(Number(r.last_points[r.my_id]));
     const actual=hasScore?Number(r.last_points[r.my_id]):null;
-    const rawMultiplier=r.finish_multiplier ?? r.history?.find(h=>Number(h.round)===roundNo(r))?.finish_multiplier;
-    const rank=r.finish_rank ?? r.history?.find(h=>Number(h.round)===roundNo(r))?.finish_rank;
-    const multiplier=[1,2,4].includes(Number(rawMultiplier))?Number(rawMultiplier):rank==='7'?4:['J','10','A'].includes(rank)?2:rank?1:null;
-    const reason=rank==='7'?'7 ile bitiş — ceza kartları dahil':rank==='J'?'Vale ile bitiş':rank==='10'?'10 ile bitiş':rank==='A'?'Geçerli As ile bitiş':rank?'Normal bitiş':'El sonu çarpanı';
-    const values=cards.map(cardPoints), valid=values.every(v=>v!==null);
+    const rank=h.finish_rank ?? r.finish_rank;
+    const multiplier=finishMultiplier(r);
+    const reason=rank==='7'?'7 ile bitiş — ceza kartları dahil':rank==='J'?'Vale ile bitiş':rank==='10'?'10 ile bitiş':rank==='A'?'Eski As bitişi':rank?'Normal bitiş':'El sonu çarpanı';
+    const values=cards.map(c=>Number.isInteger(c.points)&&modern?c.points:cardPoints(c,modern)), valid=values.every(v=>v!==null);
     const subtotal=valid?values.reduce((a,b)=>a+b,0):null;
+    const drawnIds=new Set((Array.isArray(detail?.drawn_cards)?detail.drawn_cards:[]).map(c=>c.id));
+    const initial=Number(detail?.initial_sevens)||0, drawn=Number(detail?.drawn_count)||0, missing=Number(detail?.undrawn_count)||0;
+    const drawnSevens=(Array.isArray(detail?.drawn_cards)?detail.drawn_cards:[]).filter(c=>c.r==='7').length;
     const calculated=subtotal!==null && multiplier!==null?subtotal*multiplier:null;
     const matches=hasScore && calculated!==null && calculated===actual;
     const won=r.winner_id===r.my_id;
@@ -114,7 +125,8 @@
     return `<section class="penalty-detail" aria-label="Kendi el sonu ceza puanın">
       <div class="penalty-title"><div><h3>El Sonu Detayı</h3></div><strong>${hasScore?'+'+actual:'—'}<small>PUAN</small></strong></div>
       ${won?'<p class="penalty-note">Eli kazandığın için ceza puanı almazsın.</p>':`<div class="penalty-card-label">Elinde kalan kartlar (${cards.length})</div>
-      ${cards.length?`<div class="penalty-cards">${displayCards.map(({c,points})=>`<div class="penalty-card-item"><div class="penalty-mini-card ${suit(c.s).color==='red'?'red':''}" aria-label="${escapeHTML(cardName(c))}"><b>${escapeHTML(c.r)}</b><span>${suit(c.s).symbol}</span></div><strong>${points===null?'—':points} p</strong></div>`).join('')}</div>`:'<p class="penalty-note">Elinde kalan kart bilgisi bulunamadı.</p>'}
+      ${detail?`<p class="penalty-note">Başlangıçtaki 7: ${initial} · İlk çekme cezası: ${initial*3} kart<br>Çekilen yeni 7: ${drawnSevens} · Ek ceza: ${drawnSevens*3} kart<br>Toplam çekilen: ${drawn} kart${missing?` · Deste tükendi, çekilemeyen: ${missing}`:''}</p>`:''}
+      ${cards.length?`<div class="penalty-cards">${displayCards.map(({c,points})=>`<div class="penalty-card-item"><div class="penalty-mini-card ${suit(c.s).color==='red'?'red':''}" aria-label="${escapeHTML(cardName(c))}"><b>${escapeHTML(c.r)}</b><span>${suit(c.s).symbol}</span></div><strong>${points===null?'—':points} p</strong>${drawnIds.has(c.id)?'<small title="Ceza olarak çekildi">+ Çekilen</small>':''}</div>`).join('')}</div>`:'<p class="penalty-note">Elinde kalan kart bilgisi bulunamadı.</p>'}
       <div class="penalty-equation"><div><small>Kart toplamı</small><b>${subtotal===null?'—':subtotal}</b></div><span>×</span><div><small>Çarpan</small><b>${multiplier??'—'}</b></div><span>=</span><div class="penalty-total"><small>Ceza puanın</small><b>${hasScore?actual:'—'}</b></div></div>
       <p class="penalty-note">${escapeHTML(reason)}${matches?' · Hesap doğrulandı.':calculated!==null && hasScore?' · Kart hesabı '+calculated+'; resmi sunucu puanı '+actual+'.': ' · Resmi puan sunucudan alınır.'}</p>`}
       <div class="penalty-match-total">Maçtaki toplam ceza <b>${score(r,r.my_id)} puan</b></div></section>`;
@@ -340,7 +352,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
         <nav class="game-bottom ${app.preview?'':'voice-enabled chat-enabled'}" aria-label="Oyun menüsü">${app.preview?'':'<button type="button" data-voice-open aria-label="Sesli sohbet"><span class="voice-nav-icon" aria-hidden="true">♩</span><span>Sesli sohbet</span></button><button type="button" data-chat-open aria-label="Masa mesajları"><span class="chat-nav-icon" aria-hidden="true">✉</span><span>Mesajlar</span><b class="chat-unread" hidden></b></button>'}<button data-action="show-moves">↶ <span>Hamleler</span></button><button data-action="rules">ⓘ <span>Kurallar</span></button><button data-action="show-stats">▥ <span>İstatistik</span></button><button data-action="${app.preview?'close-preview':'leave'}">⇥ <span>${app.preview?'Çık':'Ayrıl'}</span></button></nav>
       </section>
       ${r.status==='finished'?`<div class="winner-overlay"><div class="winner-panel score-finish ${r.winner_id===r.my_id?'victory330':''}"><div class="winner-cup">🏆</div>${r.winner_id===r.my_id&&motionEnabled()?`<div class="p7-confetti" aria-hidden="true">${Array.from({length:16},(_,i)=>`<i style="--x:${(i*47)%100}%;--d:${(i%5)*.07}s;--c:${['#efc66d','#67db9d','#e88d75','#f7ead0'][i%4]}"></i>`).join('')}</div>`:''}
-        ${r.finish_rank==='7'?`<div class="seven-finish-alert"><strong>×4 CEZA!</strong><span>Rakiplere toplam ${Number(r.seven_finish_drawn)||0} kart çektirildi. Yedili zinciri hesaba katıldı.</span></div>`:''}
+        ${(()=>{const h=finishHistory(r),m=finishMultiplier(r),total=Number(h.finish_drawn_total ?? r.seven_finish_drawn)||0;return (m>1||total>0)?`<div class="seven-finish-alert"><strong>${m>1?'×'+m+' CEZA!':'EL SONU KART CEZASI'}</strong><span>Rakiplere toplam ${total} kart çektirildi.${m>1?' Aynı çarpan tüm rakiplere uygulandı.':''}</span></div>`:'';})()}
         <span class="finish-kicker">${r.match_complete?`${roundTotal(r)} ELLİK MAÇ TAMAMLANDI`:`${roundNo(r)}. EL TAMAMLANDI`}</span>
         <h2>${r.match_complete?(()=>{const sorted=standings(r),leaders=sorted.filter(p=>score(r,p.id)===score(r,sorted[0].id));return leaders.length>1?`BERABERE: ${leaders.map(p=>escapeHTML(p.name)).join(' & ')}`:`${escapeHTML(sorted[0].name)} MAÇI KAZANDI!`;})():r.winner_id===r.my_id?'BU ELİ KAZANDIN!':`${escapeHTML(byName(r.winner_id))} ELİ KAZANDI!`}</h2>
         <p>${r.match_complete?'Maç bitti! Toplamda en az ceza puanı alan kazanır.':'El sonu puanları hesaplandı. Oda sahibi sıradaki eli başlatabilir.'}</p>
@@ -421,8 +433,8 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
         <li><b>As (A):</b> As'ı atan kişi yeniden oynar. Son As'ın türünden bir kart veya başka herhangi bir As atabilir. Kart yoksa 1 çeker; uygunsa oynar, değilse sıra geçer.</li>
         <li><b>10:</b> Oyun yönünü tersine çevirir.</li>
         <li><b>Normal tur:</b> Kendi sırasında kart çekme her zaman açıktır. Çekilen kart uygunsa oynanabilir veya pas geçilebilir; uygun değilse sıra geçer.</li>
-        <li><b>Elin bitişi:</b> As dışındaki son kartını atan oyuncu eli kazanır. Son kart As ise takip kartını oynama kuralı devam eder.</li>
-        <li><b>Puan:</b> Eli bitiren 0 puan alır. Normal bitiş ×1; Vale/10/geçerli As ile bitiş ×2. 7 ile bitişte her rakip +3 kart çeker; çekilen her 7 yeni +3 getirir ve kalan kartlarının toplam cezası ×4 olur. Kart puanları: 2–6 ve 8–10 kendi değeri, 7=20, Vale=10, Kız=12, Papaz=13, As=15.</li>
+        <li><b>Elin bitişi:</b> As dışındaki son kartını atan oyuncu eli kazanır. Son kart As ise otomatik bir kart çekilir; uygunsa oynanabilir, değilse sıra geçer. Tekrar As atılırsa yeniden kart çekilir.</li>
+        <li><b>Puan:</b> Eli bitiren 0 puan alır. Normal ve 10 ile bitiş ×1, Vale ×2, kesintisiz 1–4 adet 7 ile bitiş ×3, ×6, ×9, ×12. Tüm bitişlerde her rakip elindeki her 7 için 3 kart çeker; çektiği her yeni 7 yalnızca kendisine 3 kart daha çektirir. Çekimler bitirenden sonraki oyuncudan başlayarak oyun yönünde tamamlanır. Deste tükenirse son masa kartı hariç ortaya atılan kartlar karıştırılır. Sonra eldeki kartlar toplanır ve aynı bitiş çarpanı tüm rakiplere uygulanır. Kart puanları: As=1, 2–6 ve 8–10 kendi değeri, 7=21, Vale=11, Kız=12, Papaz=13.</li>
         <li><b>Maç sonucu:</b> Seçilen tüm eller bitince toplam ceza puanı en düşük olan kazanır. Eşitlik varsa beraberlik olur.</li>
       </ul><p class="rules-note">Son kart uyarısı otomatik yapılır. Oda sahibi maç başlamadan önce 3, 5, 10, 20 veya özel el sayısı seçebilir.</p>
       <button class="primary-btn" data-action="close-modal">Anladım</button></div></div>`;
