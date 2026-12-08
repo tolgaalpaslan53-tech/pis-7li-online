@@ -1,11 +1,10 @@
-// V3.8.4: public app shell cache; no API, account data or game RPC caching.
-const CACHE='p7-shell-384';
+// V3.8.7: public app shell cache; no API, account data or game RPC caching.
+const CACHE='p7-shell-387';
 const SCOPE=new URL(self.registration.scope);
 const ROOT=SCOPE.href;
 const OFFLINE=new URL('offline.html',ROOT).href;
-const CDN='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-const LOCAL=new Set(['config.js','push-public.js','push370.js','fun370.js','next360.js','social.js','pwa.js','voice.js','table-chat.js','connection382.js','app.js','styles.css','pwa.css','voice.css','table-chat.css','next360.css','fun370.css','connection382.css','manifest.webmanifest','p7-icon-192.png','p7-icon-512.png','p7-apple-icon.png','offline.html','offline-engine.js','offline-ui.js','offline.css']);
-const PREWARM=['./','config.js?v=2.1.0','push-public.js?v=360','push370.js?v=370','fun370.js?v=370','next360.js?v=383','social.js?v=362','pwa.js?v=360','voice.js?v=350','table-chat.js?v=353','connection382.js?v=383','app.js?v=382','styles.css?v=3.4.4-club','pwa.css?v=345','voice.css?v=350','table-chat.css?v=353','next360.css?v=364','fun370.css?v=370','connection382.css?v=382','offline.html','offline-engine.js','offline-ui.js','offline.css'];
+const LOCAL=new Set(['supabase-local.js','config.js','push-public.js','push370.js','fun370.js','next360.js','social.js','pwa.js','voice.js','table-chat.js','connection382.js','app.js','styles.css','pwa.css','voice.css','table-chat.css','next360.css','fun370.css','connection382.css','manifest.webmanifest','p7-icon-192.png','p7-icon-512.png','p7-apple-icon.png','offline.html','offline-engine.js','offline-ui.js','offline.css']);
+const PREWARM=['./','supabase-local.js?v=387','config.js?v=2.1.0','push-public.js?v=360','push370.js?v=370','fun370.js?v=370','next360.js?v=383','social.js?v=362','pwa.js?v=360','voice.js?v=350','table-chat.js?v=353','connection382.js?v=383','app.js?v=382','styles.css?v=3.4.4-club','pwa.css?v=345','voice.css?v=350','table-chat.css?v=353','next360.css?v=364','fun370.css?v=370','connection382.css?v=382','offline.html','offline-engine.js','offline-ui.js','offline.css'];
 function good(r){return r&&(r.ok||r.type==='opaque');}
 async function refresh(request,key,timeout=8000){
  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),timeout);
@@ -21,8 +20,7 @@ self.addEventListener('fetch',event=>{
  if(r.method!=='GET')return;
  const navigation=r.mode==='navigate'&&(path===''||path==='index.html');
  const staticFile=path!==null&&LOCAL.has(path)&&r.mode!=='navigate';
- const cdn=u.href===CDN&&r.destination==='script';
- if(!navigation&&!staticFile&&!cdn)return;
+ if(!navigation&&!staticFile)return;
  // All root query strings serve the same public HTML; the browser retains its own URL.
  const key=navigation?ROOT:r;
  const network=refresh(navigation?new Request(ROOT,{credentials:'same-origin'}):r,key).catch(()=>null);

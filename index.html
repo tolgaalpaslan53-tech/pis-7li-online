@@ -18,11 +18,16 @@
   const inspect=()=>{if(!root.querySelector('.startup'))mark('render');if(root.querySelector('.home344'))mark('home');};
   new MutationObserver(inspect).observe(root,{childList:true,subtree:true});inspect();
   try{requestAnimationFrame(()=>requestAnimationFrame(()=>mark('frame')));}catch(_){}
-  const b=document.createElement('button');b.type='button';b.textContent='Açılış testi';b.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:6px;z-index:2147483646;background:#f0d28c;color:#151515;border:1px solid #222;border-radius:8px;padding:8px 10px;font:600 12px system-ui;box-shadow:0 2px 8px #0006';
+  const b=document.createElement('button');b.type='button';b.textContent='Bağlantı testi • 3.8.7';b.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);right:12px;z-index:2147483646;background:#f0d28c;color:#151515;border:1px solid #222;border-radius:8px;padding:8px 10px;font:600 12px system-ui;box-shadow:0 2px 8px #0006';
   b.addEventListener('click',show);document.body.append(b);
   function show(){
     const nav=performance.getEntriesByType('navigation')[0];const sec=x=>Number.isFinite(x)?(x/1000).toFixed(2)+' sn':'ölçülmedi';
-    const lines=['PİS 7’Lİ AÇILIŞ TEŞHİSİ • 3.8.5-D','Mod: '+(standalone?'Ana ekran / PWA':'Safari / tarayıcı'),'Service Worker: '+(navigator.serviceWorker?.controller?'aktif kontrol':'kontrol yok'),'','HTML ilk bayt: '+sec(nav?.responseStart),'HTML başlığı: '+sec(marks.head),'HTML gövdesi: '+sec(marks.body),'İlk çizim fırsatı: '+sec(marks.frame),'İlk oyun arayüzü: '+sec(marks.render),'Ana menü: '+sec(marks.home),'DOMContentLoaded: '+sec(marks.dom),'Tam yükleme: '+sec(marks.load),'','AÇILIŞ DOSYALARI (başlangıç / bitiş / süre)'];
+    const lines=['PİS 7’Lİ AÇILIŞ TEŞHİSİ • 3.8.7-D','Mod: '+(standalone?'Ana ekran / PWA':'Safari / tarayıcı'),'Service Worker: '+(navigator.serviceWorker?.controller?'aktif kontrol':'kontrol yok'),'','HTML ilk bayt: '+sec(nav?.responseStart),'HTML başlığı: '+sec(marks.head),'HTML gövdesi: '+sec(marks.body),'İlk çizim fırsatı: '+sec(marks.frame),'İlk oyun arayüzü: '+sec(marks.render),'Ana menü: '+sec(marks.home),'DOMContentLoaded: '+sec(marks.dom),'Tam yükleme: '+sec(marks.load),'','AÇILIŞ DOSYALARI (başlangıç / bitiş / süre)'];
+    const cfg=window.P7_CONFIG;
+    const urlOk=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg?.SUPABASE_URL||'');
+    const keyOk=typeof cfg?.SUPABASE_KEY==='string'&&cfg.SUPABASE_KEY.length>35&&!/BURAYA|PROJE|SECRET|SERVICE_ROLE/i.test(cfg.SUPABASE_KEY);
+    const libOk=typeof window.supabase?.createClient==='function';
+    lines.push('', 'BAĞLANTI KONTROLÜ', 'config.js yapılandırması: '+(cfg?'Var':'YOK'), 'Supabase adres biçimi: '+(urlOk?'Uygun':'Eksik veya hatalı'), 'Anahtar biçimi: '+(keyOk?'Uygun':'Eksik veya hatalı'), 'Supabase kütüphanesi: '+(libOk?'Hazır':'YÜKLENMEDİ'), 'Not: Bu kontroller ağ bağlantısını veya anahtarın sunucuda geçerli olduğunu doğrulamaz. Adres ve anahtar gösterilmez.');
     const assets=performance.getEntriesByType('resource').filter(r=>{try{const u=new URL(r.name);return (u.origin===location.origin&&/\.(js|css)$/.test(u.pathname))||u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('supabase-js');}catch(_){return false;}}).sort((a,b)=>b.responseEnd-a.responseEnd);
     assets.slice(0,35).forEach(r=>lines.push(file(r.name)+' '+sec(r.startTime)+' / '+sec(r.responseEnd)+' / '+sec(r.duration)));
     if(errors.length)lines.push('','Hatalar: '+errors.join('; '));
@@ -35,7 +40,6 @@
 </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#101114" />
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <style>html,body{background:#101114;color:#e8d3a3;margin:0}#app>.startup{min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:600 16px system-ui,sans-serif}</style>
   <meta name="description" content="Pis 7'li Online: 4 kişiye kadar, oda koduyla canlı iskambil oyna." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -60,7 +64,7 @@
   <div id="toast" class="toast-region" role="status" aria-live="polite"></div>
   <script>window.P7StartupDiag.attach();</script>
   <script defer src="./config.js?v=2.1.0"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="./supabase-local.js?v=387"></script>
   <script defer src="./push-public.js?v=360"></script>
   <script defer src="./push370.js?v=370"></script>
   <script defer src="./fun370.js?v=370"></script>
