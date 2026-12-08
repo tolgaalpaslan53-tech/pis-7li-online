@@ -495,6 +495,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
       for(const [id,value,auto] of homeDraft.fields){const el=root.querySelector('#'+id);if(el&&value!==undefined){el.value=value;if(auto!==undefined)el.dataset.autoname=auto;}}
     }
     window.P7Social?.updateHome?.();
+    window.P7Connection382?.sync(app.room&&!app.preview?{code:app.code,token:app.token,changed:()=>refresh(),notice:m=>showToast(m,true),removed:()=>{const code=app.code;if(!code)return;localStorage.removeItem(storageFor(code));if(localStorage.getItem('p7_last_room')===code)localStorage.removeItem('p7_last_room');cleanupConnection();resetRoom();showToast('Bağlantı süren dolduğu için masadan çıkarıldın.',true);}}:null);
     window.P7Next?.sync(app.room&&!app.preview?{code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status}:null);
     window.P7Fun?.sync(app.screen==='room'&&app.room&&!app.preview?{code:app.code,token:app.token,id:app.room.my_id,status:app.room.status}:null);
     window.P7Voice?.syncRoom(app.screen==='room' && app.room && !app.preview ? {code:app.code,token:app.token,id:app.room.my_id,players:app.room.players,status:app.room.status} : null);
@@ -630,13 +631,13 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
   function scheduleBot(){
     clearTimeout(botTimer);
     const r=app.room;
-    if(app.preview||!r||r.status!=='playing'||app.busy||botBusy)return;
+    if(document.hidden||app.preview||!r||r.status!=='playing'||app.busy||botBusy)return;
     const bot=r.players.find(p=>p.id===r.turn&&p.bot);
     if(!bot)return;
     // Yalnızca oda sahibi botları ilerletir. Eşzamanlı çağrılar SQL kilidiyle korunur.
     if(!isHost())return;
     botTimer=setTimeout(async()=>{
-      if(botBusy||app.busy||app.room?.turn!==bot.id)return;
+      if(document.hidden||botBusy||app.busy||app.room?.turn!==bot.id)return;
       botBusy=true;
       try{const next=await rpc('p7_bot_step',{p_code:app.code,p_token:app.token});updateRoom(next);await announce();}
       catch(e){showToast('Bot hamlesi: '+errorMessage(e),true);}
@@ -781,6 +782,7 @@ function uiIcon(k){return `<svg class="ui344-icon" viewBox="0 0 24 24" fill="non
   window.addEventListener('online',()=>{if(app.room)refresh();else if(app.screen==='loading')boot();});
   window.addEventListener('visibilitychange',()=>{if(!document.hidden){if(app.room)refresh();else if(app.screen==='loading')boot();}});
   window.P7Game={seatReply:async(id,accept)=>{await rpc('p7n_seat_reply',{p_code:app.code,p_token:app.token,p_from:id,p_accept:accept});await refresh();await announce();},context:()=>app.room&&!app.preview?{code:app.code,status:app.room.status,host:isHost()}: {},create:async name=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await create(name);},join:async(name,code)=>{if(app.room||app.busy)throw Error("Mevcut odadan ayrıl.");await join(name,code);}};
+  window.P7Connection382?.init(client);
   window.P7Next?.init(client);
   window.P7Fun?.init(client);
   window.P7Voice?.init(client);
